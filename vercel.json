@@ -5,6 +5,11 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/social-api/oauth/meta/callback",
+      "destination": "http://localhost:60321/functions/v1/social-api/oauth/meta/callback",
+      "permanent": false
+    },
+    {
       "source": "/index.html",
       "destination": "/",
       "permanent": true
