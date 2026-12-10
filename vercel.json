@@ -141,6 +141,15 @@
       ]
     },
     {
+      "source": "/practica-invitado/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
       "source": "/simulacro/:path*",
       "headers": [
         {

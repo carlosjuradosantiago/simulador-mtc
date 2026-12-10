@@ -5,6 +5,10 @@ import path from 'node:path';
 const siteUrl = 'https://www.simuladormtc.com';
 const repositoryUrl = 'https://github.com/carlosjuradosantiago/simulador-mtc';
 const seoDir = path.resolve('public', 'seo');
+const currentStreetSpeedAnswers = new Map([
+  ['594dad5d0c2f9df0a2fd470a943d2f4edab8c8e1f13c8135e26a97a8776023b8', '30km/h.'],
+  ['6aff279a6911a30904afa375535023a3e874deb12c3c1e7beb9bae7abcb68ba4', '30km/h'],
+]);
 const questionPages = new Set([
   'flecha-verde-semaforo-pregunta-mtc.html',
   'linea-amarilla-discontinua-pregunta-mtc.html',
@@ -48,6 +52,16 @@ function decodeHtmlText(value) {
     .replaceAll('&#39;', "'")
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>');
+}
+
+function checkPublishedAnswer(html, schema, question, file) {
+  const current = currentStreetSpeedAnswers.get(question.id);
+  assert.equal(schema?.acceptedAnswer?.text, current || question.correctAnswer, file + ': respuesta del schema inesperada');
+  if (!current) return;
+  assert.match(question.correctAnswer, /^40\s?km\/h\.?$/, file + ': se alteró la clave histórica del banco');
+  assert.match(html, /<strong>Respuesta vigente:?<\/strong>\s*(?:<p>)?30km\/h/, file + ': falta la respuesta vigente de 30 km/h');
+  assert.match(html, /clave histórica.*025-2021-MTC/, file + ': falta distinguir la clave histórica y citar la norma');
+  assert.doesNotMatch(html, /La respuesta correcta es: 40\s?km\/h/, file + ': se publicó la clave histórica como respuesta válida');
 }
 
 async function main() {
@@ -306,6 +320,7 @@ async function main() {
       for (const [index, variant] of generatedQuestion.variants.entries()) {
         assert(html.includes(escapeRawHtml(variant.text)), `${file}: se alteró el enunciado ${variant.id}`);
         assert(html.includes(escapeRawHtml(variant.correctAnswer)), `${file}: se alteró la respuesta ${variant.id}`);
+        checkPublishedAnswer(html, quiz.hasPart[index], variant, file);
         assert.equal(quiz.hasPart[index]?.text, variant.text, `${file}: el schema alteró el enunciado ${variant.id}`);
         for (const option of variant.options) {
           assert(html.includes(escapeRawHtml(option.text)), `${file}: se alteró una alternativa de ${variant.id}`);
@@ -321,13 +336,14 @@ async function main() {
 
     const category = categoryByFile.get(file);
     if (category) {
+      assert(html.includes(`href="/practica-invitado/${category.categoryId}"`), `${file}: falta el acceso a la práctica invitada de la categoría`);
       assert(html.includes('/#register?category='), `${file}: el CTA no conserva la categoría en el fragmento de registro`);
       assert(html.includes('mode%3Dexam'), `${file}: falta el acceso directo al simulacro de 40 preguntas`);
       assert(types.has('Quiz'), `${file}: falta schema Quiz para las preguntas`);
       assert.equal((html.match(/class="sample-question"/g) || []).length, 40, `${file}: deben mostrarse 40 preguntas completas`);
       const sampleBlock = html.match(/<section class="sample-section"[\s\S]*?<\/section>/)?.[0] || '';
       assert.equal((sampleBlock.match(/<li>/g) || []).length, 160, `${file}: deben mostrarse las 160 alternativas completas`);
-      assert.equal((sampleBlock.match(/Respuesta correcta:/g) || []).length, 40, `${file}: faltan respuestas visibles`);
+      assert.equal((sampleBlock.match(/Respuesta (?:correcta|vigente):/g) || []).length, 40, `${file}: faltan respuestas visibles`);
       assert.equal((sampleBlock.match(/class="topic-meta"/g) || []).length, 40, `${file}: faltan temas visibles`);
       const quiz = graph.find((item) => item['@type'] === 'Quiz');
       assert.equal(quiz?.hasPart?.length, 40, `${file}: el schema no contiene las 40 preguntas`);
@@ -344,7 +360,7 @@ async function main() {
         }
         assert.equal(quiz.hasPart[index]?.name, question.text, `${file}: el schema alteró el enunciado ${question.id}`);
         assert.equal(quiz.hasPart[index]?.text, question.text, `${file}: el schema alteró el texto ${question.id}`);
-        assert.equal(quiz.hasPart[index]?.acceptedAnswer?.text, question.correctAnswer, `${file}: el schema alteró la respuesta ${question.id}`);
+        checkPublishedAnswer(html, quiz.hasPart[index], question, file);
       }
     }
 
@@ -356,7 +372,7 @@ async function main() {
       assert.equal((html.match(/class="topic-question"/g) || []).length, topic.questions.length, `${file}: faltan preguntas visibles`);
       const topicBlock = html.match(/<section class="topic-section"[\s\S]*?<\/section>/)?.[0] || '';
       assert.equal((topicBlock.match(/<li><span>[ABCD]<\/span>/g) || []).length, topic.questions.length * 4, `${file}: faltan alternativas visibles`);
-      assert.equal((topicBlock.match(/Respuesta correcta:/g) || []).length, topic.questions.length, `${file}: faltan respuestas visibles`);
+      assert.equal((topicBlock.match(/Respuesta (?:correcta|vigente):/g) || []).length, topic.questions.length, `${file}: faltan respuestas visibles`);
       for (const [index, question] of topic.questions.entries()) {
         assert(topicBlock.includes(escapeRawHtml(question.text)), `${file}: se alteró el enunciado ${question.id}`);
         assert(topicBlock.includes(escapeRawHtml(question.correctAnswer)), `${file}: se alteró la respuesta ${question.id}`);
@@ -365,7 +381,7 @@ async function main() {
         }
         assert.equal(quiz.hasPart[index]?.name, question.text, `${file}: el schema alteró el enunciado ${question.id}`);
         assert.equal(quiz.hasPart[index]?.text, question.text, `${file}: el schema alteró el texto ${question.id}`);
-        assert.equal(quiz.hasPart[index]?.acceptedAnswer?.text, question.correctAnswer, `${file}: el schema alteró la respuesta ${question.id}`);
+        checkPublishedAnswer(html, quiz.hasPart[index], question, file);
       }
     }
 

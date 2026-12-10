@@ -3,11 +3,24 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveRemoteEnvironment } from '../src/config/remoteEnvironments.js';
 
+const currentStreetSpeedAnswers = new Map([
+  ['594dad5d0c2f9df0a2fd470a943d2f4edab8c8e1f13c8135e26a97a8776023b8', '30km/h.'],
+  ['6aff279a6911a30904afa375535023a3e874deb12c3c1e7beb9bae7abcb68ba4', '30km/h'],
+]);
+const streetSpeedSource = 'https://www.gob.pe/26617-nuevos-limites-de-velocidad-en-zonas-urbanas-a-nivel-nacional';
+
+function withCurrentTrafficAnswer(question) {
+  const correctAnswer = currentStreetSpeedAnswers.get(question.id);
+  return !correctAnswer || correctAnswer === question.correctAnswer
+    ? question
+    : { ...question, correctAnswer, historicalAnswer: question.correctAnswer };
+}
+
 const categoryQuestionBank = JSON.parse(
   readFileSync(new URL('./seo-category-question-bank.json', import.meta.url), 'utf8'),
 );
 const categoryQuestionsBySlug = new Map(
-  categoryQuestionBank.categories.map((category) => [category.slug, category.questions]),
+  categoryQuestionBank.categories.map((category) => [category.slug, category.questions.map(withCurrentTrafficAnswer)]),
 );
 const topicQuestionBank = JSON.parse(
   readFileSync(new URL('./seo-topic-question-bank.json', import.meta.url), 'utf8'),
@@ -753,7 +766,12 @@ const generatedQuestionPages = questionPageBank.pages.map((entry) => {
       ...variant.options.flatMap((option) => option.media),
     ])[0] || null;
   const categoryLabel = entry.categories.join(', ');
-  const sourceReferences = entry.variants.flatMap((variant) => variant.sources);
+  const questionVariants = entry.variants.map(withCurrentTrafficAnswer);
+  const hasCurrentRule = questionVariants.some((variant) => variant.historicalAnswer);
+  const intro = hasCurrentRule
+    ? 'El límite vigente es de 30 km/h. El PDF del balotario conserva la clave anterior de 40 km/h.'
+    : entry.intro;
+  const sourceReferences = questionVariants.flatMap((variant) => variant.sources);
   const sourceSummary = [...new Map(sourceReferences.map((source) => [
     `${source.code}-${source.number}-${source.page}`,
     `${source.code}, pregunta ${source.number}, página ${source.page}`,
@@ -766,7 +784,7 @@ const generatedQuestionPages = questionPageBank.pages.map((entry) => {
     title: entry.title,
     description: entry.description,
     h1: entry.h1,
-    intro: entry.intro,
+    intro,
     primaryCta: registrationHref({ category: primaryCategory.categoryId, next: simulatorDestination }),
     ctaText: `Practicar ${primaryCategory.common}`,
     secondaryCta: `/mtc-official/${primaryCategory.pdf}`,
@@ -774,16 +792,16 @@ const generatedQuestionPages = questionPageBank.pages.map((entry) => {
     keywords: [entry.h1, `pregunta examen MTC ${primaryCategory.common}`, `balotario ${categoryLabel}`, entry.topic],
     topicName: entry.topic,
     topicSlug: entry.topicSlug,
-    questionVariants: entry.variants,
+    questionVariants,
     questionCategories: entry.categories,
     heroImage,
     sections: [
-      ['Respuesta indicada en el balotario', entry.intro],
+      [hasCurrentRule ? 'Respuesta según la norma vigente' : 'Respuesta indicada en el balotario', intro],
       ['Categorías donde aparece', `Esta pregunta se encuentra en los balotarios ${categoryLabel}. Revisa la versión de tu licencia antes de memorizar una alternativa.`],
       ['Ubicación verificable', `Referencias conservadas desde los PDF publicados: ${sourceSummary}.`],
     ],
     faqs: [
-      ['Cuál es la respuesta correcta?', entry.intro],
+      ['Cuál es la respuesta correcta?', intro],
       ['En qué categorías aparece esta pregunta?', `Aparece en ${categoryLabel}.`],
       ['Dónde puedo comprobar el texto completo?', 'En los PDF del MTC enlazados junto a cada versión de la pregunta.'],
     ],
@@ -946,13 +964,22 @@ function renderQuestionMedia(mediaItems, alt, className = '') {
           </div>`;
 }
 
+function renderCurrentRule(question) {
+  if (!question.historicalAnswer) return '';
+  return `
+                  <p class="current-rule">El PDF del balotario marca 40 km/h como clave histórica. El límite de 30 km/h rige desde el 18 de julio de 2022 (<a href="${streetSpeedSource}">artículo 162.a.1 del Reglamento Nacional de Tránsito, modificado por el D. S. 025-2021-MTC</a>).</p>`;
+}
+
 function renderQuestionVariants(page) {
   if (!page.questionVariants?.length) return '';
+  const sourceDescription = page.questionVariants.some((variant) => variant.historicalAnswer)
+    ? 'El enunciado y las alternativas se conservan desde los balotarios. La respuesta sigue la norma vigente.'
+    : 'Selecciona la versión de tu categoría. El texto, las imágenes y la alternativa correcta se conservan desde el balotario correspondiente.';
 
   return `<section class="quiz-section" aria-labelledby="pregunta-oficial">
         <div class="wrap">
           <h2 id="pregunta-oficial">Alternativas, respuesta y fuente</h2>
-          <p class="section-intro">Selecciona la versión de tu categoría. El texto, las imágenes y la alternativa correcta se conservan desde el balotario correspondiente.</p>
+          <p class="section-intro">${sourceDescription}</p>
           <div class="variant-list">
             ${page.questionVariants.map((variant, variantIndex) => {
               const sourceLinks = variant.sources.map((source) => `<a href="/mtc-official/${source.pdf}#page=${source.page}">${escapeHtml(source.code)} · pregunta ${source.number} · página ${source.page}</a>`).join('');
@@ -972,8 +999,8 @@ function renderQuestionVariants(page) {
                   </li>`).join('')}
                 </ol>
                 <div class="quiz-answer">
-                  <strong>Respuesta correcta</strong>
-                  <p>${escapeRawHtml(variant.correctAnswer)}</p>
+                  <strong>${variant.historicalAnswer ? 'Respuesta vigente' : 'Respuesta correcta'}</strong>
+                  <p>${escapeRawHtml(variant.correctAnswer)}</p>${renderCurrentRule(variant)}
                   ${variant.fundamento ? `<p><strong>Fundamento indicado en el balotario:</strong> ${escapeRawHtml(variant.fundamento)}</p>` : ''}
                 </div>
                 <div class="source-pills" aria-label="Ubicación en los PDF">${sourceLinks}</div>
@@ -1023,7 +1050,7 @@ function renderCategorySamples(page) {
                 ${question.options.map((option, index) => `<li><span>${letters[index]}</span>${escapeRawHtml(option)}</li>`).join('')}
               </ol>
               <div class="sample-answer">
-                <strong>Respuesta correcta:</strong> ${escapeRawHtml(question.correctAnswer)}
+                <strong>${question.historicalAnswer ? 'Respuesta vigente' : 'Respuesta correcta'}:</strong> ${escapeRawHtml(question.correctAnswer)}${renderCurrentRule(question)}
                 ${question.fundamento ? `<p><strong>Fundamento:</strong> ${escapeRawHtml(question.fundamento)}</p>` : ''}
               </div>
             </article>`).join('')}
@@ -1049,7 +1076,7 @@ function renderTopicQuestions(page) {
                 ${question.options.map((option, optionIndex) => `<li><span>${letters[optionIndex]}</span>${escapeRawHtml(option)}</li>`).join('')}
               </ol>
               <div class="sample-answer">
-                <strong>Respuesta correcta:</strong> ${escapeRawHtml(question.correctAnswer)}
+                <strong>${question.historicalAnswer ? 'Respuesta vigente' : 'Respuesta correcta'}:</strong> ${escapeRawHtml(question.correctAnswer)}${renderCurrentRule(question)}
                 ${question.fundamento ? `<p><strong>Fundamento indicado en el balotario:</strong> ${escapeRawHtml(question.fundamento)}</p>` : ''}
               </div>
             </article>`).join('')}
@@ -1725,7 +1752,6 @@ function renderHtml(sourcePage) {
 }
 
 function simulatorPageFor(category) {
-  const simulatorDestination = `/simulacro/${category.categoryId}?mode=adaptive&strategy=adaptive`;
   const examDestination = `/simulacro/${category.categoryId}?mode=exam`;
   return {
     slug: `simulador-mtc-${category.slug}`,
@@ -1734,8 +1760,8 @@ function simulatorPageFor(category) {
     description: `Entrena para ${category.common} con errores, preguntas nuevas y repaso; luego mide tu nivel con 40 preguntas en 40 minutos.`,
     h1: `Simulador MTC ${category.common} para ${category.exam}`,
     intro: `Esta página corresponde únicamente a ${category.code}. Practica preguntas para ${category.vehicle}, revisa la explicación completa y usa el simulacro cronometrado para medir tu avance.`,
-    primaryCta: registrationHref({ category: category.categoryId, next: simulatorDestination }),
-    ctaText: `Entrenamiento inteligente ${category.common}`,
+    primaryCta: `/practica-invitado/${category.categoryId}`,
+    ctaText: 'Probar 5 preguntas sin cuenta',
     secondaryCta: registrationHref({ category: category.categoryId, next: examDestination }),
     secondaryCtaText: 'Rendir simulacro de 40',
     sampleSourceCode: category.code,
@@ -1819,7 +1845,7 @@ function topicPageFor(topic) {
     slug: topic.slug,
     topicSlug: topic.slug,
     topicName: topic.name,
-    topicQuestions: topic.questions,
+    topicQuestions: topic.questions.map(withCurrentTrafficAnswer),
     type: 'TopicQuiz',
     title: seo.title || `${count} preguntas MTC con respuestas: ${topic.name}`,
     description: seo.description || topic.description,

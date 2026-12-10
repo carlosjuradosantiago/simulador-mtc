@@ -16,6 +16,7 @@ const CheckoutPage = lazy(() => import('../pages/CheckoutPage.jsx'));
 const ClassesPage = lazy(() => import('../pages/ClassesPage.jsx'));
 const ComplaintBookPage = lazy(() => import('../pages/ComplaintBookPage.jsx'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage.jsx'));
+const GuestPracticePage = lazy(() => import('../pages/GuestPracticePage.jsx'));
 const LegalPage = lazy(() => import('../pages/LegalPage.jsx'));
 const MySubscriptionPage = lazy(() => import('../pages/MySubscriptionPage.jsx'));
 const OfficialMaterialsPage = lazy(() => import('../pages/OfficialMaterialsPage.jsx'));
@@ -63,6 +64,7 @@ export default function AppRoutes() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<LandingPage />} />
           <Route path="/planes" element={<SubscriptionPage />} />
+          <Route path="/practica-invitado/:categoria" element={<GuestPracticePage />} />
           <Route path="/suscripcion" element={<Navigate to="/planes" replace />} />
           <Route path="/contacto" element={<LegalPage page="contact" />} />
           <Route path="/terminos-y-condiciones" element={<LegalPage page="terms" />} />

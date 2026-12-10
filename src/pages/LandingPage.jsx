@@ -99,10 +99,7 @@ export default function LandingPage() {
       navigate(practiceDestination);
       return;
     }
-    openAuthModal('register', {
-      category: selectedCategoryId,
-      redirectTo: practiceDestination,
-    });
+    navigate(`/practica-invitado/${selectedCategoryId}`);
   };
 
   const fullExamDestination = selectedCategoryId
@@ -129,6 +126,7 @@ export default function LandingPage() {
         selectedCategoryId={selectedCategoryId}
         onCategoryChange={setSelectedCategoryId}
         onStart={startPractice}
+        guestPractice={!canNavigateDirectly}
         adaptiveTo={adaptiveTo}
         fullExamTo={fullExamTo}
         fullExamHasAccess

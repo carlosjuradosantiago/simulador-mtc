@@ -68,6 +68,7 @@ export default function VehicleStartPanel({
   onCategoryChange,
   onStart,
   startTo,
+  guestPractice = false,
   adaptiveTo,
   fullExamTo,
   fullExamHasAccess = false,
@@ -105,17 +106,19 @@ export default function VehicleStartPanel({
     : fullExamHasAccess
       ? `Acceso activo${membershipEndDate ? ` hasta ${new Date(membershipEndDate).toLocaleDateString('es-PE')}` : ''}`
       : `Suscripcion mensual ${priceLabel}`;
-  const quickPracticeAccessLabel = isCheckingQuickPracticeAccess
-    ? 'Revisando tus prácticas gratuitas...'
-    : fullExamIsFree
-      ? 'Prácticas cortas disponibles'
-      : freeQuickPracticeAttemptsRemaining > 0
-        ? freeQuickPracticeAttemptsRemaining === FREE_QUICK_PRACTICE_ATTEMPTS
-          ? `${FREE_QUICK_PRACTICE_ATTEMPTS} prácticas cortas gratuitas antes de suscribirte`
-          : `Te ${freeQuickPracticeAttemptsRemaining === 1 ? 'queda' : 'quedan'} ${freeQuickPracticeAttemptsRemaining} ${freeQuickPracticeAttemptsRemaining === 1 ? 'práctica corta gratuita' : 'prácticas cortas gratuitas'}`
-        : quickPracticeHasAccess
-          ? `Prácticas cortas incluidas${membershipEndDate ? ` hasta ${new Date(membershipEndDate).toLocaleDateString('es-PE')}` : ''}`
-          : `Alcanzaste el límite gratuito · Suscripción mensual ${priceLabel}`;
+  const quickPracticeAccessLabel = guestPractice
+    ? `Una ronda gratis sin registro. Con una cuenta tienes ${FREE_QUICK_PRACTICE_ATTEMPTS} prácticas cortas sin costo.`
+    : isCheckingQuickPracticeAccess
+      ? 'Revisando tus prácticas gratuitas...'
+      : fullExamIsFree
+        ? 'Prácticas cortas disponibles'
+        : freeQuickPracticeAttemptsRemaining > 0
+          ? freeQuickPracticeAttemptsRemaining === FREE_QUICK_PRACTICE_ATTEMPTS
+            ? `${FREE_QUICK_PRACTICE_ATTEMPTS} prácticas cortas gratuitas antes de suscribirte`
+            : `Te ${freeQuickPracticeAttemptsRemaining === 1 ? 'queda' : 'quedan'} ${freeQuickPracticeAttemptsRemaining} ${freeQuickPracticeAttemptsRemaining === 1 ? 'práctica corta gratuita' : 'prácticas cortas gratuitas'}`
+          : quickPracticeHasAccess
+            ? `Prácticas cortas incluidas${membershipEndDate ? ` hasta ${new Date(membershipEndDate).toLocaleDateString('es-PE')}` : ''}`
+            : `Alcanzaste el límite gratuito · Suscripción mensual ${priceLabel}`;
 
   const chooseVehicle = (choice) => {
     setCategoryVehicleId(choice.id);
@@ -187,7 +190,7 @@ export default function VehicleStartPanel({
               aria-label="Modo de la primera práctica"
             >
               <Shuffle className="h-5 w-5 shrink-0" />
-              Preguntas aleatorias de tu categoría
+              {guestPractice ? 'Preguntas del balotario de tu categoría' : 'Preguntas aleatorias de tu categoría'}
             </div>
           ) : (
             <fieldset>
@@ -240,18 +243,18 @@ export default function VehicleStartPanel({
               <button
                 type="button"
                 onClick={() => {
-                  trackPracticeMode('quick', effectivePracticeMode);
+                  trackPracticeMode(guestPractice ? 'guest' : 'quick', guestPractice ? null : effectivePracticeMode);
                   onStart?.(effectivePracticeMode);
                 }}
                 className={startButtonClass}
               >
                 <CircleGauge className="h-6 w-6 shrink-0" />
-                Empezar 5 preguntas
+                {guestPractice ? 'Probar 5 preguntas sin cuenta' : 'Empezar 5 preguntas'}
                 <ArrowRight className="h-6 w-6 shrink-0" />
               </button>
             )}
             <p className="mt-2 text-center text-sm text-slate-600">
-              {selectedCategory.title} · {effectivePracticeMode === 'weak' ? 'solo preguntas falladas' : 'selección aleatoria'}
+              {selectedCategory.title} · {guestPractice ? 'práctica de invitado' : effectivePracticeMode === 'weak' ? 'solo preguntas falladas' : 'selección aleatoria'}
             </p>
           </div>
         </div>
