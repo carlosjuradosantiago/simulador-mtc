@@ -30,7 +30,7 @@ const adaptiveHighlights = [
 
 const VISITOR_KEY = 'simuladormtc:visitorId';
 
-function trackFunnelEvent(type, metadata) {
+export function trackFunnelEvent(type, metadata) {
   api.trackEvent({
     type,
     visitorId: window.localStorage.getItem(VISITOR_KEY),
@@ -69,6 +69,8 @@ export default function VehicleStartPanel({
   onStart,
   startTo,
   landing = false,
+  mobileChooser = false,
+  intent,
   guestResult,
   guestPractice = false,
   adaptiveTo,
@@ -296,7 +298,14 @@ export default function VehicleStartPanel({
 
   return (
     <section className="mx-auto w-full max-w-[1280px] px-4 pb-10 pt-4 sm:px-6 lg:px-8 lg:pb-14 lg:pt-5">
-      <div className="mx-auto max-w-5xl text-center">
+      {mobileChooser ? (
+        <div className="mx-auto max-w-xl">
+          <h1 className="font-display text-2xl font-black text-ink">Elige tu vehículo</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {intent === 'exam' ? 'Elige tu licencia para el simulacro de 40 preguntas.' : intent === 'adaptive' ? 'Elige tu licencia para entrenar.' : 'Luego elige la categoría de tu licencia.'}
+          </p>
+        </div>
+      ) : <div className="mx-auto max-w-5xl text-center">
         {landing ? (
           <div className={cn('text-sm font-bold text-brand md:hidden', selectedCategory && 'flex items-center justify-between gap-2')}>
             {selectedCategory ? (
@@ -335,7 +344,7 @@ export default function VehicleStartPanel({
             </p>
           </div>
         </div> : null}
-      </div>
+      </div>}
 
       {showQuickFirst ? quickPracticeSection : null}
 
@@ -398,6 +407,7 @@ export default function VehicleStartPanel({
         selectedCategory ? 'mt-4' : 'mt-6',
         landing && (selectedCategory ? 'max-md:hidden' : 'max-md:mt-4 max-md:gap-3 sm:grid-cols-3'),
         focusSelected && selectedCategory ? 'max-w-6xl grid-cols-1' : 'max-w-6xl md:grid-cols-3',
+        mobileChooser && 'mt-3 max-w-xl gap-2 sm:grid-cols-3',
       )}>
         {vehicleChoices.map((choice, index) => {
           const selected = choice.id === selectedVehicle?.id;
@@ -413,6 +423,7 @@ export default function VehicleStartPanel({
                 'relative min-w-0 rounded-lg border-2 bg-white text-center transition hover:border-blue-300 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-brand',
                 focusSelected && selectedCategory ? 'flex min-h-16 items-center gap-3 px-4 py-3 text-left' : 'grid min-h-[112px] grid-cols-[128px_minmax(0,1fr)] items-center gap-x-3 p-3 text-left hover:shadow-lg sm:flex sm:min-h-[330px] sm:flex-col sm:p-4 sm:text-center sm:hover:-translate-y-0.5 lg:min-h-[350px] lg:p-5',
                 landing && 'max-sm:min-h-24 max-sm:grid-cols-[96px_minmax(0,1fr)] max-sm:py-2 sm:max-md:min-h-56 max-md:active:border-brand max-md:active:bg-blue-50',
+                mobileChooser && 'min-h-20 grid-cols-[80px_minmax(0,1fr)] p-2 active:border-brand active:bg-blue-50 sm:min-h-36 sm:p-2',
                 selected ? 'border-brand bg-blue-50/40 shadow-[0_8px_0_#cfe0ff]' : 'border-line',
                 selectedCategory && !selected ? (focusSelected ? 'hidden' : 'hidden md:flex') : null,
               )}
@@ -426,6 +437,7 @@ export default function VehicleStartPanel({
                 'items-center justify-center',
                 focusSelected && selectedCategory ? 'hidden' : 'col-start-1 row-span-2 row-start-1 flex h-24 w-32 sm:h-[220px] sm:w-full sm:col-auto sm:row-auto lg:h-[235px]',
                 landing && 'max-sm:h-18 max-sm:w-24 sm:max-md:h-28',
+                mobileChooser && 'h-16 w-20 sm:h-16',
               )}>
                 <img
                   src={choice.image}
@@ -442,6 +454,7 @@ export default function VehicleStartPanel({
                 'block font-display font-black leading-tight text-ink',
                 focusSelected && selectedCategory ? 'text-lg' : 'col-start-2 row-start-1 self-end text-xl sm:col-auto sm:row-auto sm:mt-1 sm:self-auto sm:text-3xl',
                 landing && 'max-[360px]:text-lg sm:max-md:text-lg',
+                mobileChooser && 'text-lg sm:text-lg',
               )}>{choice.title}</span>
               <span
                 className={cn(
@@ -449,6 +462,7 @@ export default function VehicleStartPanel({
                   focusSelected && selectedCategory ? 'ml-auto min-h-10 w-auto' : 'col-start-2 row-start-2 mt-2 min-h-11 w-full self-start sm:col-auto sm:row-auto sm:mt-auto sm:min-h-12 sm:self-auto',
                   selected ? 'bg-brand text-white' : 'bg-slate-100 text-brand',
                   landing && 'max-sm:mt-1 max-sm:min-h-0 max-sm:justify-start max-sm:bg-transparent max-sm:p-0 max-md:text-sm sm:max-md:px-1',
+                  mobileChooser && 'mt-1 min-h-0 justify-start bg-transparent p-0 text-sm sm:min-h-0 sm:justify-center',
                 )}
               >
                 {selected ? `${selectedCategory.title} · ${selectedCategory.shortLabel}` : 'Elegir categoría'}
@@ -546,7 +560,7 @@ export default function VehicleStartPanel({
         </>
       ) : (
         <>
-          <p className={cn('mx-auto mt-5 max-w-2xl text-center text-base font-bold text-slate-600', landing && 'max-md:hidden')}>
+          <p className={cn('mx-auto mt-5 max-w-2xl text-center text-base font-bold text-slate-600', landing && 'max-md:hidden', mobileChooser && 'hidden')}>
             Toca un vehículo para elegir la categoría que aparece en tu licencia.
           </p>
           {landing ? (
@@ -607,7 +621,7 @@ export default function VehicleStartPanel({
         </section>
       ) : null}
 
-      <div className="mx-auto mt-8 flex max-w-5xl flex-col gap-4 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 sm:flex-row sm:items-center">
+      {!mobileChooser && <div className="mx-auto mt-8 flex max-w-5xl flex-col gap-4 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 sm:flex-row sm:items-center">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-success text-white">
           <BookOpen className="h-6 w-6" />
         </span>
@@ -619,14 +633,14 @@ export default function VehicleStartPanel({
           Ver PDF
           <ArrowRight className="h-5 w-5" />
         </Link>
-      </div>
+      </div>}
 
       <Modal
         open={Boolean(categoryVehicle)}
         title={categoryVehicle ? `Elige tu licencia de ${categoryVehicle.title}` : 'Elige tu licencia'}
         onClose={() => setCategoryVehicleId(null)}
         showAction={false}
-        className="max-w-lg"
+        className={mobileChooser ? 'max-w-lg max-h-[calc(100dvh-2rem)] p-4' : 'max-w-lg'}
       >
         <p className="mb-4 text-base leading-6 text-slate-600">
           Toca la categoría que aparece escrita en tu licencia.

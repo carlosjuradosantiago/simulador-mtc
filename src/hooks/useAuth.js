@@ -9,6 +9,7 @@ import {
   toFrontendUser,
 } from '../services/api.js';
 import { safeInternalPath } from '../utils/navigation.js';
+import { clearPracticeDrafts } from '../utils/practiceDraft.js';
 import {
   AUTH_ACTIVITY_KEY,
   AUTH_INACTIVITY_BROADCAST_KEY,
@@ -29,6 +30,7 @@ export function AuthProvider({ children }) {
   const hasSupabaseSession = isSupabaseAccessToken(getStoredToken());
 
   const clearAuthentication = useCallback(() => {
+    clearPracticeDrafts();
     setStoredToken(null);
     window.localStorage.removeItem(AUTH_ACTIVITY_KEY);
     removeUser();

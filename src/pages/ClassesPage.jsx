@@ -14,7 +14,9 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useMobilePractice } from '../hooks/useMobilePractice.js';
 import Button from '../components/ui/Button.jsx';
 import Card from '../components/ui/Card.jsx';
 import ProgressBar from '../components/ui/ProgressBar.jsx';
@@ -165,7 +167,7 @@ function MiniPractice({ lesson, selected, onSelect }) {
   );
 }
 
-function LessonContent({ course, lesson, lessonIndex, selectedAnswer, onAnswer, onComplete, saving }) {
+function LessonContent({ course, lesson, lessonIndex, selectedAnswer, onAnswer, onComplete, saving, titleRef }) {
   const accent = accentStyles[course.accent] ?? accentStyles.blue;
 
   return (
@@ -176,12 +178,12 @@ function LessonContent({ course, lesson, lessonIndex, selectedAnswer, onAnswer, 
             <span className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-black', accent.soft)}>
               Lección {lessonIndex + 1} de {course.totalLecciones}
             </span>
-            <h2 className="mt-4 text-2xl font-black leading-tight">{lesson.titulo}</h2>
+            <h2 ref={titleRef} tabIndex={-1} className="mt-4 text-2xl font-black leading-tight">{lesson.titulo}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{lesson.objective}</p>
           </div>
           <div className="grid gap-2 sm:justify-items-end">
             <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600"><Clock className="h-3.5 w-3.5" /> {lesson.duracionMinutos} min</span>
-            <Button size="sm" onClick={onComplete} disabled={saving}>
+            <Button size="sm" className="max-md:min-h-11" onClick={onComplete} disabled={saving}>
               <CheckCircle2 className="h-4 w-4" /> {saving ? 'Guardando...' : 'Completar'}
             </Button>
           </div>
@@ -239,6 +241,11 @@ function LessonContent({ course, lesson, lessonIndex, selectedAnswer, onAnswer, 
 }
 
 export default function ClassesPage() {
+  const mobile = useMobilePractice();
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const lessonTitle = useRef(null);
+  const lessonList = useRef(null);
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedClassId, setSelectedClassId] = useState(null);
@@ -255,13 +262,23 @@ export default function ClassesPage() {
   }, []);
 
   const enrichedClasses = useMemo(() => (classes.length ? classes : fallbackClasses).map(enrichCourse), [classes]);
-  const selectedCourse = enrichedClasses.find((course) => course.id === selectedClassId) ?? null;
+  const selectedCourse = enrichedClasses.find((course) => course.id === (state?.courseId ?? selectedClassId)) ?? null;
   const activeLesson = selectedCourse?.lecciones?.[activeLessonIndex] ?? null;
   const answerKey = selectedCourse && activeLesson ? `${selectedCourse.slug}:${activeLessonIndex}` : '';
 
+  const focusLesson = () => {
+    lessonTitle.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  useEffect(() => {
+    if (mobile && selectedCourse) focusLesson();
+  }, [mobile, selectedCourse?.id, activeLessonIndex]);
+
   const openCourse = (course) => {
     const nextIndex = Math.min(course.leccionesCompletadas ?? 0, Math.max((course.lecciones?.length ?? 1) - 1, 0));
-    setSelectedClassId(course.id);
+    if (mobile) navigate('/clases', { state: { ...state, courseId: course.id } });
+    else setSelectedClassId(course.id);
     setActiveLessonIndex(nextIndex);
     setNotice('');
   };
@@ -303,25 +320,31 @@ export default function ClassesPage() {
     const completedLessons = selectedCourse.leccionesCompletadas ?? 0;
 
     return (
-      <div className="grid gap-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className={mobile ? 'grid gap-3 px-4 pb-5 pt-2' : 'grid gap-5'}>
+        <div className={mobile ? 'grid gap-2' : 'flex flex-wrap items-start justify-between gap-4'}>
           <div>
-            <Button variant="ghost" className="-ml-3 mb-2" onClick={() => setSelectedClassId(null)}><ArrowLeft className="h-4 w-4" /> Volver a clases</Button>
-            <h1 className="text-3xl font-black">{selectedCourse.titulo}</h1>
-            <p className="mt-2 max-w-3xl text-slate-600">{selectedCourse.focus}</p>
+            <div className={mobile ? 'flex flex-wrap items-center justify-between gap-1' : 'contents'}>
+              <Button variant="ghost" className={mobile ? 'px-0 text-sm' : '-ml-3 mb-2'} onClick={() => state?.courseId ? navigate(-1) : setSelectedClassId(null)}><ArrowLeft className="h-4 w-4" /> Volver a clases</Button>
+              {mobile ? <button type="button" className="min-h-11 text-sm font-bold text-brand underline" onClick={() => {
+                lessonList.current?.focus({ preventScroll: true });
+                lessonList.current?.scrollIntoView({ block: 'start' });
+              }}>Ver lecciones</button> : null}
+            </div>
+            <h1 className={mobile ? 'text-lg font-black' : 'text-3xl font-black'}>{selectedCourse.titulo}</h1>
+            {!mobile && <p className="mt-2 max-w-3xl text-slate-600">{selectedCourse.focus}</p>}
           </div>
-          <div className="min-w-52 rounded-lg border border-line bg-white p-4">
+          {mobile ? <p className="text-sm text-slate-600">{completedLessons} de {selectedCourse.totalLecciones} lecciones completadas</p> : <div className="min-w-52 rounded-lg border border-line bg-white p-4">
             <div className="flex items-center justify-between text-sm font-black"><span>Progreso</span><span>{selectedCourse.progresoPorcentaje}%</span></div>
             <ProgressBar value={selectedCourse.progresoPorcentaje} color={accent.progress} className="mt-3" />
             <p className="mt-2 text-xs font-semibold text-slate-500">{completedLessons} de {selectedCourse.totalLecciones} lecciones completadas</p>
-          </div>
+          </div>}
         </div>
 
         {notice ? <div className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-semibold text-brand">{notice}</div> : null}
 
         <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
-          <Card className="p-4">
-            <h2 className="flex items-center gap-2 text-lg font-black"><BookOpenCheck className="h-5 w-5 text-brand" /> Ruta de estudio</h2>
+          <Card className={mobile ? 'order-last p-4' : 'p-4'}>
+            <h2 ref={lessonList} tabIndex={-1} className="flex scroll-mt-24 items-center gap-2 text-lg font-black"><BookOpenCheck className="h-5 w-5 text-brand" /> Ruta de estudio</h2>
             <div className="mt-4 grid gap-3">
               {selectedCourse.lecciones.map((lesson, index) => (
                 <LessonStep
@@ -330,7 +353,7 @@ export default function ClassesPage() {
                   index={index}
                   active={index === activeLessonIndex}
                   completed={index < completedLessons}
-                  onClick={() => setActiveLessonIndex(index)}
+                  onClick={() => mobile && index === activeLessonIndex ? focusLesson() : setActiveLessonIndex(index)}
                 />
               ))}
             </div>
@@ -343,6 +366,7 @@ export default function ClassesPage() {
           </Card>
 
           <LessonContent
+            titleRef={lessonTitle}
             course={selectedCourse}
             lesson={activeLesson}
             lessonIndex={activeLessonIndex}
@@ -357,13 +381,14 @@ export default function ClassesPage() {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className={mobile ? 'grid gap-4 p-4' : 'grid gap-6'}>
       <div>
+        {mobile && state?.fromPractice ? <Button variant="ghost" className="px-0" onClick={() => navigate(-1)}><ArrowLeft className="h-4 w-4" /> Volver a la práctica</Button> : null}
         <h1 className="text-3xl font-black">Clases</h1>
         <p className="mt-2 text-slate-600">Lecciones cortas para reforzar temas antes de rendir simulacros.</p>
       </div>
 
-      <div className="grid gap-4 rounded-xl border border-line bg-white p-5 sm:grid-cols-3">
+      {!mobile && <div className="grid gap-4 rounded-xl border border-line bg-white p-5 sm:grid-cols-3">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-50 text-brand"><Target className="h-5 w-5" /></span>
           <div><h2 className="font-black">Estudia por tema</h2><p className="mt-1 text-sm leading-6 text-slate-600">Cada clase ataca un bloque que aparece en el examen.</p></div>
@@ -376,7 +401,7 @@ export default function ClassesPage() {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-50 text-warning"><GraduationCap className="h-5 w-5" /></span>
           <div><h2 className="font-black">Practica al cierre</h2><p className="mt-1 text-sm leading-6 text-slate-600">Mini preguntas para fijar la regla antes del simulacro.</p></div>
         </div>
-      </div>
+      </div>}
 
       {loading ? <Card className="p-5 text-center font-bold text-slate-500">Cargando clases...</Card> : null}
 

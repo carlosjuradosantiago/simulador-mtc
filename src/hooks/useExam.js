@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from './useAuth.js';
+import { isMobilePractice, useMobilePractice } from './useMobilePractice.js';
+import {
+  completedAttempt, discardPracticeDraft, loadPracticeDraft, questionOrder, rememberReviewMedia,
+  restorePractice, savePracticeDraft, secondsLeft,
+} from '../utils/practiceDraft.js';
 import { OFFICIAL_EXAM_RULES } from '../data/examRules.js';
 import { api, resolveCategoryId, toQuestion, toResult } from '../services/api.js';
 
@@ -49,6 +55,26 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
   const [feedbackByQuestion, setFeedbackByQuestion] = useState({});
   const [savingAnswer, setSavingAnswer] = useState(false);
 
+  const { user } = useAuth();
+  const mobilePractice = useMobilePractice();
+  const [pendingAnswers, setPendingAnswers] = useState({});
+  const [resumed, setResumed] = useState(false);
+  const [canResume, setCanResume] = useState(false);
+  const [expiredOnResume, setExpiredOnResume] = useState(false);
+  const [recoveredAttemptId, setRecoveredAttemptId] = useState(null);
+  const scope = useMemo(() => ({
+    userId: user?.id, categoryId: resolveCategoryId(category), mode, strategy: practiceStrategy,
+  }), [user?.id, category, mode, practiceStrategy]);
+  const activeRef = useRef(null);
+  const unconfirmedRef = useRef(false);
+
+  const discardPractice = useCallback(() => {
+    const { userId, categoryId, mode, strategy } = scope;
+    discardPracticeDraft(userId, categoryId, mode, strategy, activeRef.current?.sessionId);
+    activeRef.current = null;
+    setCanResume(false);
+  }, [scope]);
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -65,18 +91,37 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
     setTimeRemaining(timedSession ? OFFICIAL_EXAM_RULES.durationSeconds : null);
     startedAtRef.current = Date.now();
 
-    const categoryId = resolveCategoryId(category);
+    const { userId, categoryId } = scope;
+    const mobile = isMobilePractice();
+    const draft = mobile ? loadPracticeDraft(scope) : null;
+    activeRef.current = null;
+    unconfirmedRef.current = false;
+    setCanResume(Boolean(draft));
+    setPendingAnswers({});
+    setExpiredOnResume(false);
+    setRecoveredAttemptId(null);
+    setResumed(false);
+
     const request = getStartRequest(
-      `${categoryId}:${mode}:${practiceStrategy}`,
-      () => (
-        quickPractice
+      [userId, categoryId, mode, practiceStrategy, draft?.sessionId].join(':'),
+      () => {
+        if (draft) return api.getPracticeState(draft.sessionId, { resume: true });
+        return quickPractice
           ? api.startPractice(categoryId, practiceQuestionCount, practiceStrategy)
-          : api.startTimedExam(categoryId)
-      ),
+          : api.startTimedExam(categoryId);
+      },
     );
 
     request.then((response) => {
       if (cancelled) return;
+      if (draft) {
+        const attemptId = completedAttempt(response, draft);
+        if (attemptId) {
+          discardPracticeDraft(userId, categoryId, mode, practiceStrategy, draft.sessionId);
+          setRecoveredAttemptId(attemptId);
+          return;
+        }
+      }
       const rawQuestions = response.preguntas ?? response.questions ?? [];
       const questionLimit = quickPractice ? practiceQuestionCount : rawQuestions.length;
       const nextSessionId = response.practiceSessionId
@@ -84,15 +129,46 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
         ?? response.idSesionPractica
         ?? response.id_sesion_practica
         ?? response.id;
-      const nextQuestions = rawQuestions
+      const normalized = rawQuestions
         .slice(0, questionLimit)
         .map((question) => toQuestion(question, category));
+      const restored = draft && restorePractice(draft, normalized, response.respuestasGuardadas);
+      const nextQuestions = restored ? restored.questions : normalized;
+      const duration = response.tiempoRestante ?? response.durationSeconds ?? OFFICIAL_EXAM_RULES.durationSeconds;
+      const expiresAt = timedSession ? draft?.expiresAt ?? Date.now() + duration * 1000 : null;
+      if (mobile) {
+        startedAtRef.current = draft?.startedAt ?? startedAtRef.current;
+        activeRef.current = {
+          ...scope, sessionId: nextSessionId, startedAt: startedAtRef.current, expiresAt,
+          order: questionOrder(nextQuestions),
+        };
+      }
       setSessionId(nextSessionId);
       setQuestions(nextQuestions);
+      if (timedSession) {
+        const remaining = mobile ? secondsLeft(expiresAt) : duration;
+        setTimeRemaining(remaining);
+        setExpiredOnResume(Boolean(draft) && remaining === 0);
+      }
+      if (restored) {
+        setCurrentIndex(draft.index);
+        setMarked(draft.marked);
+        setAnswers(restored.answers);
+        setFeedbackByQuestion(restored.feedback);
+        setPendingAnswers(restored.pendingAnswers);
+        setResumed(true);
+        return;
+      }
       if (nextSessionId && nextQuestions.length > 0) {
+        let visitorId = null;
+        try {
+          visitorId = window.localStorage.getItem(VISITOR_KEY);
+        } catch {
+          // Anonymous tracking must not block practice.
+        }
         api.trackEvent({
           type: 'practice_started',
-          visitorId: window.localStorage.getItem(VISITOR_KEY),
+          visitorId,
           path: window.location.pathname,
           metadata: {
             categoryId,
@@ -102,9 +178,6 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
             sessionId: nextSessionId,
           },
         });
-      }
-      if (timedSession) {
-        setTimeRemaining(response.tiempoRestante ?? response.durationSeconds ?? OFFICIAL_EXAM_RULES.durationSeconds);
       }
     }).catch((requestError) => {
       if (!cancelled) {
@@ -117,21 +190,46 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
 
     return () => {
       cancelled = true;
+      activeRef.current = null;
     };
-  }, [category, mode, practiceQuestionCount, practiceStrategy, quickPractice, timedSession]);
+  }, [category, mode, practiceQuestionCount, practiceStrategy, quickPractice, timedSession, scope]);
+
+  useLayoutEffect(() => {
+    const draft = activeRef.current;
+    if (!sessionId || draft?.sessionId !== sessionId || loading) return;
+    setCanResume(savePracticeDraft({
+      ...draft, index: currentIndex, marked, pendingAnswers, answered: Object.keys(answers).length,
+    }));
+  }, [sessionId, currentIndex, marked, pendingAnswers, answers, loading]);
 
   useEffect(() => {
     if (!timedSession || !questions.length) return undefined;
-    const intervalId = window.setInterval(() => {
-      setTimeRemaining((currentTime) => Math.max((currentTime ?? 0) - 1, 0));
-    }, 1000);
-    return () => window.clearInterval(intervalId);
-  }, [questions.length, timedSession]);
+    const deadline = activeRef.current?.expiresAt;
+    const update = () => {
+      if (deadline) setTimeRemaining(secondsLeft(deadline));
+      else setTimeRemaining((currentTime) => Math.max((currentTime ?? 0) - 1, 0));
+    };
+    const intervalId = window.setInterval(update, 1000);
+    if (deadline) {
+      document.addEventListener('visibilitychange', update);
+      window.addEventListener('pageshow', update);
+      window.addEventListener('focus', update);
+    }
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('pageshow', update);
+      window.removeEventListener('focus', update);
+    };
+  }, [questions.length, timedSession, sessionId]);
+
+  const clearSaveError = useCallback(() => setSaveError(''), []);
 
   const currentQuestion = questions[currentIndex];
 
   const selectAnswer = useCallback(async (questionId, optionId) => {
-    if (!sessionId) return null;
+    const draft = activeRef.current;
+    if (!sessionId || (draft?.expiresAt && secondsLeft(draft.expiresAt) === 0)) return null;
 
     setFeedbackByQuestion((currentFeedback) => {
       const nextFeedback = { ...currentFeedback };
@@ -142,11 +240,14 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
     setSavingAnswer(true);
     try {
       const feedback = await api.savePracticeAnswer(sessionId, questionId, optionId);
+      if (draft && activeRef.current !== draft) return null;
       setAnswers((currentAnswers) => ({ ...currentAnswers, [questionId]: optionId }));
       setFeedbackByQuestion((current) => ({ ...current, [questionId]: feedback }));
       setSaveError('');
       return feedback;
     } catch {
+      if (draft && activeRef.current !== draft) return null;
+      if (draft) unconfirmedRef.current = true;
       setSaveError(timedSession
         ? 'No pudimos guardar ni revisar esta respuesta. Revisa tu conexión y vuelve a intentarlo.'
         : 'No pudimos guardar esta respuesta todavía. Puedes continuar con la práctica.');
@@ -165,7 +266,10 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
   }, []);
 
   const goToQuestion = useCallback((index) => {
-    if (index >= 0 && index < questions.length) setCurrentIndex(index);
+    if (index >= 0 && index < questions.length) {
+      setSaveError('');
+      setCurrentIndex(index);
+    }
   }, [questions.length]);
 
   const progress = useMemo(() => {
@@ -210,14 +314,46 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
       };
     });
 
-    const response = await api.submitExam(
-      sessionId,
-      respuestasDetalle.map((answer) => ({
-        idPregunta: answer.idPregunta,
-        idOpcionSeleccionada: answer.idOpcionSeleccionada,
-        marcada: answer.marcada,
-      })),
-    );
+    const draft = activeRef.current;
+    const checkDelivery = async () => {
+      const state = await api.getPracticeState(sessionId, { resume: true });
+      if (activeRef.current !== draft) throw new Error('La práctica ya no está activa.');
+      const id = completedAttempt(state, draft);
+      if (!id) {
+        // Una confirmación puede haberse guardado aunque se haya perdido la respuesta.
+        const saved = restorePractice(draft, questions, state.respuestasGuardadas);
+        for (const detail of respuestasDetalle) {
+          detail.idOpcionSeleccionada = saved.answers[detail.idPregunta] ?? null;
+        }
+        return null;
+      }
+      rememberReviewMedia(draft.userId, id, questions);
+      discardPractice();
+      return { id };
+    };
+    if (draft && unconfirmedRef.current) {
+      const delivered = await checkDelivery();
+      if (delivered) return delivered;
+    }
+
+    let response;
+    try {
+      response = await api.submitExam(
+        sessionId,
+        respuestasDetalle.map((answer) => ({
+          idPregunta: answer.idPregunta,
+          idOpcionSeleccionada: answer.idOpcionSeleccionada,
+          marcada: answer.marcada,
+        })),
+      );
+    } catch (requestError) {
+      if (draft) {
+        unconfirmedRef.current = true;
+        const delivered = await checkDelivery();
+        if (delivered) return delivered;
+      }
+      throw requestError;
+    }
     const backendResult = response.resultado ?? response;
     const result = toResult({
       ...backendResult,
@@ -226,12 +362,40 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
       respuestasDetalle: backendResult.respuestasDetalle ?? respuestasDetalle,
       tiempoUsado: elapsedLabel(startedAtRef.current),
     });
-    const storedResults = JSON.parse(window.localStorage.getItem('simulamanejo:results') ?? '[]');
-    window.localStorage.setItem('simulamanejo:results', JSON.stringify([result, ...storedResults]));
+    if (draft) {
+      if (activeRef.current !== draft) return result;
+      if (!Number.isSafeInteger(result.id) || result.id <= 0 || backendResult.practiceSessionId !== sessionId) {
+        unconfirmedRef.current = true;
+        return checkDelivery();
+      }
+      rememberReviewMedia(draft.userId, result.id, questions);
+      discardPractice();
+    }
+    try {
+      const key = draft ? 'simulamanejo:results:' + draft.userId : 'simulamanejo:results';
+      const storedResults = JSON.parse(window.localStorage.getItem(key) ?? '[]');
+      const results = [result, ...storedResults];
+      const cached = draft
+        ? JSON.stringify(results.slice(0, 5), (field, value) => field === 'imagenBase64' ? undefined : value)
+        : JSON.stringify(results);
+      window.localStorage.setItem(key, cached);
+    } catch {
+      // The server already recorded the result.
+    }
     return result;
-  }, [answers, category, marked, questions, sessionId]);
+  }, [answers, category, discardPractice, marked, questions, sessionId]);
 
   return {
+    mobilePractice,
+    canResume,
+    resumed,
+    discardPractice,
+    pendingAnswers,
+    setPendingAnswers,
+    recoveredAttemptId,
+    expiredOnResume,
+    deadlineReached: timedSession && timeRemaining === 0,
+    clearSaveError,
     questions,
     currentQuestion,
     currentIndex,

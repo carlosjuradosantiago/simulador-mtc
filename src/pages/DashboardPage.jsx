@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import VehicleStartPanel from '../components/practice/VehicleStartPanel.jsx';
+import MobilePracticePanel from '../components/practice/MobilePracticePanel.jsx';
 import { BRAND_DISCLAIMER } from '../data/brand.js';
 import {
   FREE_FULL_EXAM_ATTEMPTS,
@@ -9,12 +10,14 @@ import {
   remainingFreeFullExamAttempts,
   remainingFreeQuickPracticeAttempts,
 } from '../data/examRules.js';
-import { fallbackLicenseCategories } from '../data/vehicleChoices.js';
+import { fallbackLicenseCategories, getCategoryById } from '../data/vehicleChoices.js';
+import { useMobilePractice } from '../hooks/useMobilePractice.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { api, resolveCategoryId } from '../services/api.js';
 
 export default function DashboardPage() {
   const { user, updateUser } = useAuth();
+  const mobile = useMobilePractice();
   const [searchParams, setSearchParams] = useSearchParams();
   const choosingCategory = searchParams.get('chooseCategory') === '1';
   const [categories, setCategories] = useState(fallbackLicenseCategories);
@@ -100,24 +103,42 @@ export default function DashboardPage() {
   const quickPracticeHasAccess = FULL_EXAM_IS_FREE
     || Boolean(membership?.isActive)
     || freeQuickPracticeAttemptsRemaining > 0;
+  const intent = searchParams.get('practice');
+  const checkout = `/checkout?category=${selectedCategoryId}`;
+  const startTo = quickPracticeHasAccess ? `/simulacro/${selectedCategoryId}?mode=quick` : checkout;
+  const adaptiveTo = fullExamHasAccess ? `/simulacro/${selectedCategoryId}?mode=adaptive&strategy=adaptive` : checkout;
+  const fullExamTo = fullExamHasAccess ? `/simulacro/${selectedCategoryId}?mode=exam` : checkout;
 
   return (
     <div className="min-h-[calc(100vh-73px)] bg-white">
-      <VehicleStartPanel
+      {mobile && selectedCategoryId ? (
+        <MobilePracticePanel
+          key={selectedCategoryId}
+          category={getCategoryById(categories, selectedCategoryId)}
+          userId={user.id}
+          intent={intent}
+          progress={progress}
+          loading={membershipLoading}
+          quickRemaining={freeQuickPracticeAttemptsRemaining}
+          examRemaining={freeFullExamAttemptsRemaining}
+          membership={membership}
+          price={plan?.price ?? 1200}
+          quickTo={quickPracticeHasAccess ? startTo : null}
+          adaptiveTo={fullExamHasAccess ? adaptiveTo : null}
+          examTo={fullExamHasAccess ? fullExamTo : null}
+          checkout={checkout}
+        />
+      ) : <VehicleStartPanel
+        mobileChooser={mobile}
+        intent={intent}
         categories={categories}
         selectedCategoryId={selectedCategoryId}
         focusSelected={Boolean(user?.categoryConfirmed) && !choosingCategory}
         progress={progress}
         onCategoryChange={selectCategory}
-        startTo={quickPracticeHasAccess
-          ? `/simulacro/${selectedCategoryId}?mode=quick`
-          : `/checkout?category=${selectedCategoryId}`}
-        adaptiveTo={fullExamHasAccess
-          ? `/simulacro/${selectedCategoryId}?mode=adaptive&strategy=adaptive`
-          : `/checkout?category=${selectedCategoryId}`}
-        fullExamTo={fullExamHasAccess
-          ? `/simulacro/${selectedCategoryId}?mode=exam`
-          : `/checkout?category=${selectedCategoryId}`}
+        startTo={startTo}
+        adaptiveTo={adaptiveTo}
+        fullExamTo={fullExamTo}
         fullExamHasAccess={fullExamHasAccess}
         fullExamAccessLoading={membershipLoading}
         fullExamPrice={plan?.price ?? 1200}
@@ -127,7 +148,7 @@ export default function DashboardPage() {
         quickPracticeHasAccess={quickPracticeHasAccess}
         quickPracticeAccessLoading={membershipLoading}
         freeQuickPracticeAttemptsRemaining={freeQuickPracticeAttemptsRemaining}
-      />
+      />}
       <p className="border-t border-line px-4 py-5 text-center text-sm text-slate-500">{BRAND_DISCLAIMER}</p>
     </div>
   );

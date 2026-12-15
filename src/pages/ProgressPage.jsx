@@ -8,8 +8,9 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useMobilePractice } from '../hooks/useMobilePractice.js';
 import {
   Area,
   AreaChart,
@@ -63,11 +64,23 @@ function Metric({ label, value, detail }) {
 }
 
 export default function ProgressPage() {
+  const mobile = useMobilePractice();
+  const { hash } = useLocation();
+  const historyTitle = useRef(null);
   const { user } = useAuth();
   const [stats, setStats] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+
+  const showHistory = () => {
+    historyTitle.current?.focus({ preventScroll: true });
+    historyTitle.current?.scrollIntoView({ block: 'start' });
+  };
+
+  useEffect(() => {
+    if (mobile && !loading && hash === '#historial') showHistory();
+  }, [mobile, loading, hash]);
 
   const categoryId = user?.categoryConfirmed && user?.category
     ? resolveCategoryId(user.category)
@@ -141,18 +154,21 @@ export default function ProgressPage() {
         : `Te faltan ${PASSING_PERCENTAGE - average} puntos para la meta`;
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      <header className="flex flex-col gap-5 border-b border-line pb-7 md:flex-row md:items-end md:justify-between">
+    <main className={mobile ? 'px-4 py-4' : 'mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12'}>
+      <header className={mobile ? 'grid gap-3 border-b border-line pb-4' : 'flex flex-col gap-5 border-b border-line pb-7 md:flex-row md:items-end md:justify-between'}>
         <div className="max-w-3xl">
           <p className="font-bold text-brand">Mi avance</p>
-          <h1 className="mt-1 font-display text-3xl font-black text-ink sm:text-4xl">
+          <h1 className={mobile ? 'mt-1 font-display text-2xl font-black text-ink' : 'mt-1 font-display text-3xl font-black text-ink sm:text-4xl'}>
             {category ? `Así vas para la licencia ${category.title}` : 'Elige tu licencia para comenzar'}
           </h1>
-          <p className="mt-2 text-base leading-7 text-slate-600 sm:text-lg">
+          <p className={mobile ? 'mt-1 text-sm text-slate-600' : 'mt-2 text-base leading-7 text-slate-600 sm:text-lg'}>
             Solo contamos tus simulacros cronometrados de 40 preguntas.
           </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className={mobile ? 'grid gap-2 sm:grid-cols-2 [&>*]:min-h-12 [&>*]:px-2 [&>*]:text-center [&>*]:text-base' : 'flex flex-col gap-2 sm:flex-row'}>
+          {mobile && history.length > 0 ? (
+            <Button variant="secondary" onClick={showHistory}><TrendingUp className="h-5 w-5" />Ver historial</Button>
+          ) : null}
           <Button as={Link} to={simulatorTo} size="lg">
             <CircleGauge className="h-6 w-6" />
             {category ? `Iniciar simulacro ${category.title}` : 'Elegir mi licencia'}
@@ -323,7 +339,7 @@ export default function ProgressPage() {
           <section className="mt-10" aria-labelledby="history-title">
             <div className="flex items-end justify-between gap-4 border-b border-line pb-3">
               <div>
-                <h2 id="history-title" className="font-display text-2xl font-black text-ink">Últimos simulacros</h2>
+                <h2 id="history-title" ref={historyTitle} tabIndex={-1} className="scroll-mt-24 font-display text-2xl font-black text-ink">Últimos simulacros</h2>
                 <p className="mt-1 text-sm text-slate-600">Abre un intento para revisar cada respuesta.</p>
               </div>
               <ClipboardCheck className="h-7 w-7 shrink-0 text-brand" />

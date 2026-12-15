@@ -2,6 +2,8 @@ import { BarChart3, BrainCircuit, ChevronDown, CircleUserRound, Clock3, CreditCa
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useMobilePractice } from '../../hooks/useMobilePractice.js';
+import { cn } from '../../utils/cn.js';
 import { isAdminUser } from '../../utils/admin.js';
 import { FULL_EXAM_IS_FREE } from '../../data/examRules.js';
 import BrandLogo from './BrandLogo.jsx';
@@ -17,16 +19,18 @@ function isActivePath(pathname, search, item) {
 
 export default function Topbar() {
   const { user, logout } = useAuth();
+  const mobile = useMobilePractice();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const userMenuRef = useRef(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const category = user?.categoryConfirmed ? user?.category : null;
   const adminUser = isAdminUser(user);
+  const chooseCategory = (mode) => mobile ? `/dashboard?chooseCategory=1&practice=${mode}` : '/dashboard?chooseCategory=1';
   const navItems = [
     { id: 'home', label: 'Inicio', icon: Home, to: '/dashboard' },
-    { id: 'training', label: 'Entrenar', icon: BrainCircuit, to: category ? `/simulacro/${category}?mode=adaptive&strategy=adaptive` : '/dashboard?chooseCategory=1' },
-    { id: 'simulator', label: 'Simulacro', icon: Clock3, to: category ? `/simulacro/${category}?mode=exam` : '/dashboard?chooseCategory=1' },
+    { id: 'training', label: 'Entrenar', icon: BrainCircuit, to: category ? `/simulacro/${category}?mode=adaptive&strategy=adaptive` : chooseCategory('adaptive') },
+    { id: 'simulator', label: 'Simulacro', icon: Clock3, to: category ? `/simulacro/${category}?mode=exam` : chooseCategory('exam') },
     { id: 'learn', label: 'PDF MTC', mobileLabel: 'PDF', icon: FileDown, to: '/materiales' },
     { id: 'progress', label: 'Mi avance', icon: BarChart3, to: '/resultados' },
   ];
@@ -60,7 +64,7 @@ export default function Topbar() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-line bg-white">
-        <div className="mx-auto flex min-h-[72px] max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:px-8">
+        <div className={cn('mx-auto flex min-h-[72px] max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:px-8', mobile && 'landscape:min-h-14')}>
           <BrandLogo compact to="/" className="md:hidden" />
           <BrandLogo to="/" className="hidden md:inline-flex" />
 
@@ -86,11 +90,11 @@ export default function Topbar() {
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Link
               to="/clases"
-              aria-label="Ayuda"
+              aria-label={mobile ? 'Clases' : 'Ayuda'}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 font-bold text-ink hover:border-brand hover:bg-blue-50"
             >
-              <HelpCircle className="h-5 w-5 text-brand" />
-              <span className="hidden sm:inline">Ayuda</span>
+              {mobile ? <FileText className="h-5 w-5 text-brand" /> : <HelpCircle className="h-5 w-5 text-brand" />}
+              {mobile ? 'Clases' : <span className="hidden sm:inline">Ayuda</span>}
             </Link>
 
             <div ref={userMenuRef} className="relative">
@@ -110,7 +114,7 @@ export default function Topbar() {
               </button>
 
               {userMenuOpen ? (
-                <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-lg border border-line bg-white py-2 shadow-xl" role="menu">
+                <div className={cn('absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-lg border border-line bg-white py-2 shadow-xl', mobile && 'max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain landscape:max-h-[calc(100dvh-4rem)] landscape:[&>div]:hidden')} role="menu">
                   <div className="border-b border-line px-4 py-3">
                     <p className="truncate font-bold text-ink">{user?.name ?? 'Estudiante'}</p>
                     <p className="truncate text-sm text-slate-500">{user?.email ?? 'Cuenta activa'}</p>
@@ -150,7 +154,7 @@ export default function Topbar() {
         </div>
       </header>
 
-      <nav aria-label="Navegación móvil" className="fixed inset-x-0 bottom-0 z-40 grid h-[72px] grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Navegación móvil" className={cn('fixed inset-x-0 bottom-0 z-40 grid h-[72px] grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden', mobile && 'z-30 grid-cols-[.8fr_1fr_1.25fr_.75fr_1.2fr] landscape:h-[60px]')}>
         {navItems.map((item) => {
           const active = isActivePath(pathname, search, item);
           return (
@@ -163,7 +167,7 @@ export default function Topbar() {
               }`}
             >
               <item.icon className="h-6 w-6" />
-              <span className="max-w-full truncate">{item.mobileLabel ?? item.label}</span>
+              <span className={mobile ? 'text-center leading-tight max-[360px]:text-[11px]' : 'max-w-full truncate'}>{item.mobileLabel ?? item.label}</span>
             </Link>
           );
         })}

@@ -19,6 +19,7 @@ import Modal from '../components/ui/Modal.jsx';
 import { OFFICIAL_EXAM_RULES } from '../data/examRules.js';
 import { LEGAL_TERMS_VERSION } from '../data/legal.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useMobilePractice } from '../hooks/useMobilePractice.js';
 import { api, normalizeCategoryName, resolveCategoryId } from '../services/api.js';
 
 const CULQI_CHECKOUT_SRC = 'https://js.culqi.com/checkout-js';
@@ -92,6 +93,8 @@ export default function PlansPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(null);
   const [paymentChoice, setPaymentChoice] = useState('tarjeta');
+  const mobile = useMobilePractice();
+  const billingFields = useRef(null);
   const [acceptRecurring, setAcceptRecurring] = useState(false);
   const [acceptLegal, setAcceptLegal] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -107,6 +110,31 @@ export default function PlansPage() {
   const attemptRef = useRef(null);
   const culqiRef = useRef(null);
   const deviceIdRef = useRef('');
+
+  useEffect(() => {
+    if (!mobile || loading) return;
+    const viewport = window.visualViewport;
+    const fields = billingFields.current;
+    const revealField = () => {
+      const field = document.activeElement;
+      if (!fields?.contains(field)) return;
+      const top = (viewport?.offsetTop ?? 0) + 80;
+      const height = viewport?.height ?? window.innerHeight;
+      const bottom = top + height - 160;
+      const rect = field.getBoundingClientRect();
+      if (rect.top < top + 24 || rect.bottom > bottom) {
+        window.scrollBy({ top: rect.top + rect.height / 2 - (top + bottom) / 2, behavior: 'instant' });
+      }
+    };
+    fields?.addEventListener('focusin', revealField);
+    viewport?.addEventListener('resize', revealField);
+    window.addEventListener('resize', revealField);
+    return () => {
+      fields?.removeEventListener('focusin', revealField);
+      viewport?.removeEventListener('resize', revealField);
+      window.removeEventListener('resize', revealField);
+    };
+  }, [mobile, loading]);
 
   useEffect(() => {
     let cancelled = false;
@@ -414,32 +442,43 @@ export default function PlansPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-9">
+    <div className={mobile ? 'px-4 pb-5 pt-1' : 'mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-9'}>
       <Link to="/dashboard" className="inline-flex min-h-11 items-center gap-2 font-bold text-slate-600 hover:text-brand"><ArrowLeft className="h-5 w-5" />Volver</Link>
 
-      <header className="mt-3 max-w-3xl">
+      {mobile ? (
+        <header className="mt-1 rounded-xl bg-blue-50 p-4 text-ink">
+          <h1 className="font-display text-xl font-black">Acceso Premium · {normalizeCategoryName(categoryId)}</h1>
+          <p className="mt-1 font-display text-2xl font-black text-brand">{hasAccess ? 'Plan activo' : `${priceLabel(plan.price)} ${paymentChoice === 'tarjeta' ? 'al mes' : 'por un mes'}`}</p>
+          <p className="mt-1 text-sm leading-5 text-slate-700">
+            {hasAccess ? (autoRenew ? 'Renovación automática activa.' : 'Sin renovación automática.') :
+              paymentChoice === 'tarjeta' ? 'Tarjeta: renovación automática mensual hasta que canceles. Yape: pago único por un mes.' : 'Yape: un solo pago, sin renovación automática.'}
+          </p>
+        </header>
+      ) : <header className="mt-3 max-w-3xl">
         <p className="font-bold text-brand">Simulacro completo · {normalizeCategoryName(categoryId)}</p>
         <h1 className="mt-2 font-display text-3xl font-black leading-tight text-ink sm:text-4xl">Acceso Premium al simulador MTC</h1>
         <p className="mt-3 text-base leading-7 text-slate-600 sm:text-lg">Suscripcion mensual para acceder a todos los simulacros cronometrados.</p>
-      </header>
+      </header>}
 
       {!hasAccess && hadMembership ? <div className="mt-5 border-l-4 border-traffic-yellow bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950" role="alert"><p className="font-black">Tu suscripcion mensual no esta activa</p><p>Suscribete nuevamente para volver a rendir simulacros completos.</p></div> : null}
 
-      <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_370px] lg:gap-10">
+      <div className={mobile ? 'mt-4 grid gap-4' : 'mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_370px] lg:gap-10'}>
         <section aria-labelledby="billing-title">
-          <div className="grid border-y border-line sm:grid-cols-3">
+          {mobile ? (
+            <p className="text-sm text-slate-700">Simulacros de {OFFICIAL_EXAM_RULES.questionCount} preguntas en {OFFICIAL_EXAM_RULES.durationMinutes} minutos. Apruebas con {OFFICIAL_EXAM_RULES.minimumCorrectAnswers} aciertos.</p>
+          ) : <div className="grid border-y border-line sm:grid-cols-3">
             <div className="flex items-center gap-3 py-4 sm:border-r sm:border-line sm:px-3"><Target className="h-7 w-7 shrink-0 text-brand" /><span><strong className="block text-xl text-ink">{OFFICIAL_EXAM_RULES.questionCount}</strong><span className="text-sm text-slate-600">preguntas</span></span></div>
             <div className="flex items-center gap-3 border-t border-line py-4 sm:border-r sm:border-t-0 sm:px-3"><Clock3 className="h-7 w-7 shrink-0 text-brand" /><span><strong className="block text-xl text-ink">{OFFICIAL_EXAM_RULES.durationMinutes} min</strong><span className="text-sm text-slate-600">por simulacro</span></span></div>
             <div className="flex items-center gap-3 border-t border-line py-4 sm:border-t-0 sm:px-3"><Check className="h-7 w-7 shrink-0 text-success" /><span><strong className="block text-xl text-ink">{OFFICIAL_EXAM_RULES.minimumCorrectAnswers}/{OFFICIAL_EXAM_RULES.questionCount}</strong><span className="text-sm text-slate-600">para aprobar</span></span></div>
-          </div>
+          </div>}
 
-          <h2 id="billing-title" className="mt-7 font-display text-2xl font-black text-ink">Datos del comprobante</h2>
+          <h2 id="billing-title" className={mobile ? 'mt-4 font-display text-xl font-black text-ink' : 'mt-7 font-display text-2xl font-black text-ink'}>Datos del comprobante</h2>
           <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1" role="radiogroup" aria-label="Tipo de comprobante">
             {['boleta', 'factura'].map((type) => (
               <button key={type} type="button" role="radio" aria-checked={form.receiptType === type} className={`min-h-12 rounded-md px-3 font-bold capitalize ${form.receiptType === type ? 'bg-white text-brand shadow-sm' : 'text-slate-600'}`} onClick={() => setForm((current) => ({ ...current, receiptType: type, documentNumber: '' }))}>{type}</button>
             ))}
           </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div ref={billingFields} className="mt-4 grid gap-4 sm:grid-cols-2">
             <Input label={form.receiptType === 'factura' ? 'RUC' : 'DNI'} value={form.documentNumber} onChange={updateForm('documentNumber')} inputMode="numeric" maxLength={form.receiptType === 'factura' ? 11 : 8} autoComplete="off" />
             <Input label="Nombre del titular" value={form.customerName} onChange={updateForm('customerName')} autoComplete="name" />
             <Input label="Celular (opcional)" value={form.phone} onChange={updateForm('phone')} inputMode="tel" maxLength={9} autoComplete="tel" />

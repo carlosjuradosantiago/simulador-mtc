@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { withoutRepeatedAnswer } from '../src/components/practice/explanation.js';
 
 const [source, hookSource, startPanelSource, authSource, callbackSource, landingSource, resultsSource, modalSource, appSource] = await Promise.all([
   readFile(new URL('../src/pages/SimulatorPage.jsx', import.meta.url), 'utf8'),
@@ -24,13 +25,39 @@ assert.match(source, /grid-cols-8/);
 assert.match(source, /const isRevealed = isAnswered && Boolean\(currentFeedback\)/);
 assert.match(source, /const canContinue = isRevealed \|\| hasAnswer\(pendingAnswer\)/);
 assert.match(source, /setPendingAnswers\(\(current\) => \(\{ \.\.\.current, \[currentQuestion\.id\]: optionId \}\)\)/);
-assert.match(source, /disabled=\{isRevealed \|\| savingAnswer\}/);
+assert.match(source, /disabled=\{isRevealed \|\| savingAnswer \|\| mobileBusy\}/);
 assert.match(source, /'Confirmar respuesta'/);
 assert.doesNotMatch(source, /instantFeedbackPractice/);
 assert.match(source, /<strong>Marcaste:<\/strong>/);
 assert.match(source, /<strong>Respuesta correcta:<\/strong>/);
 assert.match(source, />Explicación<\/p>/);
 assert.match(source, /El cronómetro sigue avanzando\./);
+assert.match(source, /deadlineReached && !expiredOnResume && !savingAnswer && !finishError/);
+assert.match(source, /finishedRef\.current \|\| finishing \|\| savingAnswer/);
+assert.match(source, /mobilePractice && progress\.unanswered > 0/);
+assert.match(source, /Volver a la primera pendiente/);
+assert.match(source, /onClick=\{handleFinish\}>Entregar de todos modos/);
+assert.match(source, /questions\.findIndex\(\(question\) => !hasAnswer\(answers\[question\.id\]\)\)/);
+assert.match(source, /feedbackRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
+assert.match(source, /questionRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
+assert.match(source, /<footer[\s\S]*?role="alert"[\s\S]*?\{actionLabel\}/);
+assert.match(source, /retryFinish\) actionLabel = 'Reintentar entrega'/);
+assert.match(source, /mobilePractice && saveError\) actionLabel = 'Reintentar respuesta'/);
+assert.match(source, /navigate\(`\/resultados\/\$\{result.id\}`, \{ replace: mobilePractice \}\)/);
+assert.match(source, /Salir y retomar luego/);
+assert.match(source, /Descartar práctica y salir/);
+assert.equal(withoutRepeatedAnswer('Respuesta correcta: A. Explicación completa.', 'A.'), 'Explicación completa.');
+assert.equal(withoutRepeatedAnswer('Respuesta correcta: A', 'A'), '');
+assert.equal(withoutRepeatedAnswer('Respuesta correcta: Auto', 'A'), 'Respuesta correcta: Auto');
+assert.equal(withoutRepeatedAnswer('Por seguridad.', 'A'), 'Por seguridad.');
+assert.match(resultsSource, /getReviewQuestionMedia\(user.id, result.id, question.idPregunta\)/);
+assert.match(resultsSource, /onToggle=\{mobile && !image/);
+assert.match(resultsSource, /api\.getAttemptDetail\(result.id, \{ reviewMedia: true \}\)/);
+assert.match(resultsSource, /<QuestionImage/);
+const userHandler = await readFile(new URL('../supabase/functions/api/handlers/user.ts', import.meta.url), 'utf8');
+assert.match(userHandler, /\.eq\('id_usuario', user.userId\)\.single\(\);[\s\S]*?searchParams.get\('reviewMedia'\) === '1'[\s\S]*?attachReviewMedia\(supabase, respuestasDetalle\)/);
+assert.match(userHandler, /answer.sinResponder \|\| answer.esCorrecta === false/);
+assert.match(userHandler, /from\('multimedia_pregunta'\)[\s\S]*?\.in\('id_pregunta', ids\)[\s\S]*?\.limit\(40\)/);
 assert.doesNotMatch(hookSource, /timedSession \|\| !sessionId/);
 assert.match(hookSource, /api\.savePracticeAnswer\(sessionId, questionId, optionId\)/);
 assert.ok(

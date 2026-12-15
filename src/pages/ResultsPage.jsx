@@ -7,10 +7,16 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { withoutRepeatedAnswer } from '../components/practice/explanation.js';
 import Button from '../components/ui/Button.jsx';
+import { QuestionImage } from '../components/ui/QuestionMedia.jsx';
+import { useAuth } from '../hooks/useAuth.js';
+import { useMobilePractice } from '../hooks/useMobilePractice.js';
 import { api, resolveCategoryId, toResult } from '../services/api.js';
+import { cn } from '../utils/cn.js';
+import { getReviewQuestionMedia } from '../utils/practiceDraft.js';
 
 const emptyResult = {
   id: null,
@@ -26,9 +32,10 @@ const emptyResult = {
   reviewQuestions: [],
 };
 
-function getStoredResults() {
+function getStoredResults(key) {
   try {
-    return JSON.parse(window.localStorage.getItem('simulamanejo:results') ?? '[]');
+    const stored = JSON.parse(window.localStorage.getItem(key) ?? '[]');
+    return Array.isArray(stored) ? stored : [];
   } catch {
     return [];
   }
@@ -99,12 +106,16 @@ function resultMessage(result) {
 
 export default function ResultsPage() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const mobile = useMobilePractice();
   const reviewRef = useRef(null);
-  const storedResults = getStoredResults();
-  const storedResult = id
-    ? storedResults.find((item) => String(item.id) === String(id))
-    : null;
+  const resultsKey = mobile ? `simulamanejo:results:${user.id}` : 'simulamanejo:results';
+  const storedResult = useMemo(() => id
+    ? getStoredResults(resultsKey).find((item) => String(item.id) === String(id))
+    : null, [id, resultsKey]);
   const [result, setResult] = useState(normalizeResult(storedResult));
+  const mediaRequest = useRef(null);
+  const [reviewMedia, setReviewMedia] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -135,7 +146,7 @@ export default function ResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, storedResult]);
 
   if (loading && !result) {
     return (
@@ -170,29 +181,65 @@ export default function ResultsPage() {
   const adaptivePractice = result.sessionType === 'PRACTICA_ADAPTATIVA';
   const quickPractice = result.total <= 5 && !adaptivePractice;
   const learningPractice = quickPractice || adaptivePractice;
+  const attemptKey = `${user.id}:${result.id}`;
+  const loadReviewMedia = async () => {
+    if (!result.id || mediaRequest.current === attemptKey) return;
+    mediaRequest.current = attemptKey;
+    try {
+      const detail = await api.getAttemptDetail(result.id, { reviewMedia: true });
+      if (mediaRequest.current !== attemptKey) return;
+      const images = new Map();
+      for (const item of detail.reviewQuestions) {
+        if (item.idPregunta && item.imagenBase64) {
+          images.set(Number(item.idPregunta), { src: item.imagenBase64, mediaType: item.tipoMultimedia });
+        }
+      }
+      setReviewMedia({ attemptKey, images });
+    } catch {
+      if (mediaRequest.current === attemptKey) mediaRequest.current = null;
+    }
+  };
+  const reviewButton = (
+    <Button
+      variant="secondary"
+      size="lg"
+      className={mobile ? 'mt-3 min-h-12 w-full' : 'flex-1'}
+      onClick={() => {
+        if (mobile) reviewRef.current?.focus({ preventScroll: true });
+        reviewRef.current?.scrollIntoView({
+          behavior: mobile && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+          block: 'start',
+        });
+      }}
+      disabled={!result.reviewQuestions.length}
+    >
+      Revisar mis errores
+      <ArrowRight className="h-6 w-6" />
+    </Button>
+  );
   const weakTopics = [...result.temas]
     .filter((topic) => Number(topic.porcentaje ?? 0) < 100)
     .sort((left, right) => Number(left.porcentaje ?? 0) - Number(right.porcentaje ?? 0))
     .slice(0, 3);
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className={cn('mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12', mobile && 'py-3 sm:py-3')}>
       <header className="text-center">
         <p className="font-bold text-brand">Tu resultado</p>
-        <h1 className="mt-2 font-display text-4xl font-black text-ink sm:text-5xl">{message.title}</h1>
-        <p className="mx-auto mt-3 max-w-2xl text-lg leading-7 text-slate-600">{message.text}</p>
+        <h1 className={cn('mt-2 font-display text-4xl font-black text-ink sm:text-5xl', mobile && 'mt-1 text-2xl sm:text-2xl')}>{message.title}</h1>
+        <p className={cn('mx-auto mt-3 max-w-2xl text-lg leading-7 text-slate-600', mobile && 'mt-1 text-base leading-6')}>{message.text}</p>
       </header>
 
-      <section className="mx-auto mt-8 max-w-3xl rounded-lg border-2 border-line bg-white p-5 sm:p-8" aria-label="Resumen del resultado">
-        <div className="flex flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-left">
+      <section className={cn('mx-auto mt-8 max-w-3xl rounded-lg border-2 border-line bg-white p-5 sm:p-8', mobile && 'mt-3 p-3 sm:p-3')} aria-label="Resumen del resultado">
+        <div className={cn('flex flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-left', mobile && 'gap-2')}>
           <div>
             <p className="text-sm font-bold uppercase text-slate-500">Respuestas correctas</p>
-            <p className="mt-1 font-display text-6xl font-black text-brand">
+            <p className={cn('mt-1 font-display text-6xl font-black text-brand', mobile && 'mt-0 text-5xl')}>
               {result.correctas}
               <span className="text-3xl text-slate-400">/{result.total}</span>
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-left text-sm sm:text-base">
+          <div className={cn('grid grid-cols-2 gap-x-8 gap-y-2 text-left text-sm sm:text-base', mobile && 'gap-y-1')}>
             <span className="inline-flex items-center gap-2 text-slate-600">
               <Check className="h-5 w-5 text-success" />
               Correctas
@@ -210,10 +257,11 @@ export default function ResultsPage() {
             <strong>{result.tiempoUsado}</strong>
           </div>
         </div>
-        <div className="mt-6 h-4 overflow-hidden rounded-full bg-slate-200" aria-label={`${result.porcentaje}% de respuestas correctas`}>
+        <div className={cn('mt-6 h-4 overflow-hidden rounded-full bg-slate-200', mobile && 'mt-2 h-2')} aria-label={`${result.porcentaje}% de respuestas correctas`}>
           <div className="h-full rounded-full bg-success" style={{ width: `${result.porcentaje}%` }} />
         </div>
         <p className="mt-2 text-right text-sm font-bold text-slate-600">{result.porcentaje}% correcto</p>
+        {mobile && result.reviewQuestions.length ? reviewButton : null}
         {learningPractice ? (
           <p className="mt-4 border-l-4 border-brand bg-blue-50 px-4 py-3 text-left text-sm leading-6 text-slate-700">
             {adaptivePractice
@@ -269,16 +317,7 @@ export default function ResultsPage() {
               <Target className="h-6 w-6" />
               Entrenamiento inteligente
             </Button>
-            <Button
-              variant="secondary"
-              size="lg"
-              className="flex-1"
-              onClick={() => reviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              disabled={!result.reviewQuestions.length}
-            >
-              Revisar mis errores
-              <ArrowRight className="h-6 w-6" />
-            </Button>
+            {!mobile ? reviewButton : null}
           </>
         )}
       </div>
@@ -304,32 +343,44 @@ export default function ResultsPage() {
         </section>
       ) : null}
 
-      <section ref={reviewRef} className="mx-auto mt-12 max-w-3xl scroll-mt-24" aria-labelledby="review-title">
+      <section ref={reviewRef} tabIndex={mobile ? -1 : undefined} className="mx-auto mt-12 max-w-3xl scroll-mt-24 outline-none" aria-labelledby="review-title">
         <h2 id="review-title" className="font-display text-2xl font-black text-ink">Revisa tus respuestas</h2>
         <p className="mt-1 text-slate-600">
           Abre cada pregunta para ver la respuesta correcta.
         </p>
         {result.reviewQuestions.length ? (
           <div className="mt-4 divide-y divide-line border-y border-line">
-            {result.reviewQuestions.map((question) => (
-              <details key={question.id} className="group py-1">
-                <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 py-3 font-bold text-ink">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-50 text-danger">
-                    <X className="h-5 w-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    Pregunta {question.numero}: {question.tema}
-                  </span>
-                  <ChevronDown className="h-5 w-5 shrink-0 text-slate-500 transition group-open:rotate-180" />
-                </summary>
-                <div className="pb-5 pl-12 text-base leading-7 text-slate-700">
-                  {question.pregunta ? <p className="font-bold text-ink">{question.pregunta}</p> : null}
-                  <p className="mt-2"><strong>Tu respuesta:</strong> {question.seleccionada || 'Sin responder'}</p>
-                  <p className="mt-1 text-emerald-800"><strong>Respuesta correcta:</strong> {question.correcta || 'No disponible'}</p>
-                  {question.explicacion ? <p className="mt-2">{question.explicacion}</p> : null}
-                </div>
-              </details>
-            ))}
+            {result.reviewQuestions.map((question) => {
+              const image = mobile && (getReviewQuestionMedia(user.id, result.id, question.idPregunta)
+                || (reviewMedia?.attemptKey === attemptKey && reviewMedia.images.get(Number(question.idPregunta))));
+              const explanation = mobile ? withoutRepeatedAnswer(question.explicacion, question.correcta) : question.explicacion;
+              return (
+                <details
+                  key={question.id}
+                  className="group py-1"
+                  onToggle={mobile && !image ? (event) => { if (event.currentTarget.open) void loadReviewMedia(); } : undefined}
+                >
+                  <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 py-3 font-bold text-ink">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-50 text-danger">
+                      <X className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      Pregunta {question.numero}: {question.tema}
+                    </span>
+                    <ChevronDown className="h-5 w-5 shrink-0 text-slate-500 transition group-open:rotate-180" />
+                  </summary>
+                  <div className={cn('pb-5 pl-12 text-base leading-7 text-slate-700', mobile && 'pl-0 leading-6 [overflow-wrap:anywhere]')}>
+                    {question.pregunta ? <p className="font-bold text-ink">{question.pregunta}</p> : null}
+                    {image ? (
+                      <QuestionImage {...image} alt={`Imagen de la pregunta ${question.numero}`} className="my-2 min-h-0 p-1" imgClassName="max-h-40" />
+                    ) : null}
+                    <p className="mt-2"><strong>Tu respuesta:</strong> {question.seleccionada || 'Sin responder'}</p>
+                    <p className="mt-1 text-emerald-800"><strong>Respuesta correcta:</strong> {question.correcta || 'No disponible'}</p>
+                    {explanation ? <p className="mt-2">{explanation}</p> : null}
+                  </div>
+                </details>
+              );
+            })}
           </div>
         ) : (
           <div className="mt-4 rounded-lg bg-emerald-50 p-5 font-bold text-emerald-900">

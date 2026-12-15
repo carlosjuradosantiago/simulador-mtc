@@ -488,6 +488,9 @@ export function toResult(result) {
     .filter((answer) => answer.sinResponder || answer.esCorrecta === false)
     .map((answer, index) => ({
       id: `${result.id}-${answer.idPregunta ?? index}`,
+      idPregunta: answer.idPregunta,
+      imagenBase64: answer.imagenBase64 ?? answer.imagen_base64,
+      tipoMultimedia: answer.tipoMultimedia ?? answer.tipo_multimedia,
       numero: answer.numero ?? index + 1,
       tema: answer.tema ?? 'General',
       estado: answer.sinResponder ? 'Sin responder' : 'Incorrecta',
@@ -609,7 +612,7 @@ export const api = {
     return apiRequest(`/user/exam-history?${params}`, { auth: true });
   },
   getRecentHistory: (limit = 5) => apiRequest(`/user/exam-history/recent?limit=${limit}`, { auth: true }),
-  getAttemptDetail: (id) => apiRequest(`/user/exam-history/${id}`, { auth: true }).then(toResult),
+  getAttemptDetail: (id, { reviewMedia = false } = {}) => apiRequest(`/user/exam-history/${id}${reviewMedia ? '?reviewMedia=1' : ''}`, { auth: true }).then(toResult),
   getMemberships: () => apiRequest('/user/memberships', { auth: true }),
   getActiveMembership: () => apiRequest('/user/membership/active', { auth: true }),
   getExamCount: () => apiRequest('/user/exam-count', { auth: true }),
@@ -637,7 +640,7 @@ export const api = {
     },
     auth: true,
   }),
-  getPracticeState: (sessionId) => apiRequest(`/practica/estado/${sessionId}`, { auth: true }),
+  getPracticeState: (sessionId, { resume = false } = {}) => apiRequest(`/practica/estado/${sessionId}${resume ? '?resume=1' : ''}`, { auth: true }),
   savePracticeAnswer: (sessionId, questionId, optionId) => apiRequest(`/practica/${sessionId}/respuesta`, {
     method: 'POST',
     body: { id_pregunta: questionId, id_opcion_seleccionada: optionId },

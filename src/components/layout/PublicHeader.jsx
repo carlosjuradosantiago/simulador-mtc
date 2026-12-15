@@ -1,6 +1,7 @@
 import { CircleUserRound, CreditCard, LogIn, UserPlus } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useMobilePractice } from '../../hooks/useMobilePractice.js';
 import BrandLogo from './BrandLogo.jsx';
 
 const navLinkClass = ({ isActive }) => [
@@ -10,6 +11,7 @@ const navLinkClass = ({ isActive }) => [
 
 export default function PublicHeader() {
   const { isAuthenticated, openAuthModal } = useAuth();
+  const mobile = useMobilePractice();
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
@@ -40,8 +42,7 @@ export default function PublicHeader() {
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-3 font-bold text-white hover:bg-blue-700 sm:px-4"
             >
               <CircleUserRound className="h-5 w-5" aria-hidden="true" />
-              <span className="hidden min-[390px]:inline">Ir a entrenar</span>
-              <span className="min-[390px]:hidden">Entrar</span>
+              {mobile ? 'Mi panel' : 'Ir a entrenar'}
             </Link>
           ) : (
             <>

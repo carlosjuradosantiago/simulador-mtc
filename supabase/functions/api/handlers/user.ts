@@ -85,6 +85,27 @@ async function enrichAnswerDetails(supabase: any, rawDetails: any[]) {
   });
 }
 
+async function attachReviewMedia(supabase: any, answers: any[]) {
+  const missed = answers.filter((answer) => answer.sinResponder || answer.esCorrecta === false);
+  const ids = [...new Set(missed.map((answer) => Number(answer.idPregunta))
+    .filter((id) => Number.isSafeInteger(id) && id > 0))].slice(0, 40);
+  if (!ids.length) return;
+
+  const { data } = await supabase.from('multimedia_pregunta')
+    .select('id_pregunta, tipo_multimedia, datos')
+    .in('id_pregunta', ids)
+    .order('orden', { ascending: true })
+    .limit(40);
+  if (!data?.length) return;
+  for (const answer of missed) {
+    const media = data.find((item: any) => item.id_pregunta === Number(answer.idPregunta)
+      && item.datos && /^image(?:\/(?:png|jpe?g|webp|gif))?$/i.test(item.tipo_multimedia));
+    if (!media) continue;
+    answer.imagenBase64 = media.datos;
+    answer.tipoMultimedia = /^image$/i.test(media.tipo_multimedia) ? 'image/png' : media.tipo_multimedia;
+  }
+}
+
 // GET /api/user/profile
 export async function handleGetProfile(req) {
   try {
@@ -273,6 +294,11 @@ export async function handleGetAttemptDetail(req, attemptId) {
       }
     }
     respuestasDetalle = await enrichAnswerDetails(supabase, respuestasDetalle);
+    if (new URL(req.url).searchParams.get('reviewMedia') === '1') {
+      await attachReviewMedia(supabase, respuestasDetalle).catch(() => {
+        console.warn('No se pudieron cargar las imágenes del repaso.');
+      });
+    }
     return jsonResponse({
       id: intento.id,
       tipoIntento: intento.tipo_intento,

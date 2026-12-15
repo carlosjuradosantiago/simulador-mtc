@@ -247,9 +247,20 @@ export async function handleGetEstadoPractica(req, practiceSessionId) {
     if (session.id_usuario !== user.userId) {
       return unauthorizedResponse();
     }
-    // If finished, return basic info
+    const resume = new URL(req.url).searchParams.get('resume') === '1';
     if (session.estado === 'FINALIZADO') {
+      let intentoId = null;
+      if (resume) {
+        const { data: intento, error: attemptError } = await supabase.from('intento')
+          .select('id')
+          .eq('id_sesion_practica', session.id)
+          .eq('id_usuario', user.userId)
+          .maybeSingle();
+        if (attemptError) return errorResponse('No se pudo verificar el resultado', 500);
+        intentoId = intento?.id ?? null;
+      }
       return jsonResponse({
+        ...(resume ? { categoryId: session.id_categoria, intentoId } : {}),
         practiceSessionId: session.id,
         tipoSesion: session.tipo_sesion,
         estado: session.estado,
@@ -267,10 +278,25 @@ export async function handleGetEstadoPractica(req, practiceSessionId) {
         id,
         texto,
         explicacion,
+        ${resume ? 'fundamento,' : ''}
         opcion_pregunta(id, texto, es_correcta, orden, tipo_multimedia, datos_multimedia),
         multimedia_pregunta(id, tipo_multimedia, datos, orden, descripcion)
       `).in('id', preguntaIds);
     const includeAnswerDetails = session.tipo_sesion !== TIMED_SESSION_TYPE;
+    // Solo reconstruir la corrección de las respuestas ya confirmadas.
+    const respuestasGuardadas = resume && Array.isArray(session.respuestas_detalle)
+      ? session.respuestas_detalle.map((answer) => {
+          const question = preguntas?.find((p) => p.id === answer.id_pregunta);
+          const correct = question?.opcion_pregunta?.find((option) => option.es_correcta);
+          return {
+            idPregunta: answer.id_pregunta,
+            idOpcionSeleccionada: answer.id_opcion_seleccionada,
+            esCorrecta: answer.es_correcta,
+            opcionCorrecta: correct ? { id: correct.id } : null,
+            explicacion: question?.explicacion || question?.fundamento || null,
+          };
+        })
+      : [];
     const preguntasDto = (preguntas || []).map((p)=>({
         id: p.id,
         texto: p.texto,
@@ -296,6 +322,7 @@ export async function handleGetEstadoPractica(req, practiceSessionId) {
         imagenBase64: p.multimedia_pregunta?.[0]?.datos || null
       }));
     return jsonResponse({
+      ...(resume ? { categoryId: session.id_categoria, respuestasGuardadas } : {}),
       practiceSessionId: session.id,
       tipoSesion: session.tipo_sesion,
       estado: session.estado,

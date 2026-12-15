@@ -13,6 +13,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useMobilePractice } from '../hooks/useMobilePractice.js';
 import { api, resolveCategoryId } from '../services/api.js';
 
 function formatDate(value) {
@@ -31,6 +32,7 @@ function paymentReceipt(payment) {
 }
 
 export default function MySubscriptionPage() {
+  const mobile = useMobilePractice();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -102,11 +104,11 @@ export default function MySubscriptionPage() {
   const paymentConfirmed = searchParams.get('pago') === 'confirmado';
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-10">
-      <header className="border-b border-line pb-6">
-        <p className="font-bold text-brand">Cuenta y facturación</p>
-        <h1 className="mt-2 font-display text-3xl font-black text-ink sm:text-4xl">Mi suscripción</h1>
-        <p className="mt-2 text-slate-600">Revisa tu vigencia, próxima renovación y comprobantes.</p>
+    <div className={mobile ? 'px-4 py-4' : 'mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-10'}>
+      <header className={mobile ? '' : 'border-b border-line pb-6'}>
+        {!mobile && <p className="font-bold text-brand">Cuenta y facturación</p>}
+        <h1 className={mobile ? 'font-display text-2xl font-black text-ink' : 'mt-2 font-display text-3xl font-black text-ink sm:text-4xl'}>Mi suscripción</h1>
+        {!mobile && <p className="mt-2 text-slate-600">Revisa tu vigencia, próxima renovación y comprobantes.</p>}
       </header>
 
       {paymentConfirmed ? (
@@ -117,31 +119,31 @@ export default function MySubscriptionPage() {
       ) : null}
       {error ? <p className="mt-5 border-l-4 border-danger bg-red-50 px-4 py-3 font-bold text-danger" role="alert">{error}</p> : null}
 
-      <section className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]" aria-labelledby="subscription-status-title">
-        <div className="border-y border-line py-6">
+      <section className={mobile ? 'mt-3 grid gap-3' : 'mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]'} aria-labelledby="subscription-status-title">
+        <div className={mobile ? 'border-y border-line py-3' : 'border-y border-line py-6'}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-sm font-bold uppercase text-slate-500">Premium mensual</p>
               <h2 id="subscription-status-title" className="mt-1 text-2xl font-black text-ink">{active ? 'Suscripción activa' : 'Sin suscripción activa'}</h2>
             </div>
-            <span className={`rounded-full px-3 py-1 text-sm font-black ${active ? 'bg-emerald-50 text-success' : 'bg-slate-100 text-slate-600'}`}>
+            {!mobile && <span className={`rounded-full px-3 py-1 text-sm font-black ${active ? 'bg-emerald-50 text-success' : 'bg-slate-100 text-slate-600'}`}>
               {active ? 'Activa' : 'Inactiva'}
-            </span>
+            </span>}
           </div>
 
           {subscription || membership ? (
-            <dl className="mt-6 grid gap-5 sm:grid-cols-2">
+            <dl className={mobile ? 'mt-3 grid gap-2 text-sm sm:grid-cols-2' : 'mt-6 grid gap-5 sm:grid-cols-2'}>
               <div><dt className="text-sm font-bold text-slate-500">Acceso vigente hasta</dt><dd className="mt-1 flex items-center gap-2 font-black text-ink"><CalendarDays className="h-5 w-5 text-brand" />{formatDate(membership?.endDate || subscription.membership?.endDate)}</dd></div>
               <div><dt className="text-sm font-bold text-slate-500">Renovación</dt><dd className="mt-1 font-black text-ink">{autoRenew ? `Automática · ${formatDate(subscription.nextBillingAt)}` : 'No automática'}</dd></div>
-              <div><dt className="text-sm font-bold text-slate-500">Medio de pago</dt><dd className="mt-1 flex items-center gap-2 font-black text-ink"><CreditCard className="h-5 w-5 text-brand" />{subscription?.cardBrand ? `${subscription.cardBrand} terminada en ${subscription.cardLast4}` : 'Pago por un mes'}</dd></div>
+              <div><dt className="text-sm font-bold text-slate-500">Medio de pago</dt><dd className="mt-1 flex items-center gap-2 font-black text-ink"><CreditCard className="h-5 w-5 text-brand" />{subscription?.cardBrand ? `${subscription.cardBrand} terminada en ${subscription.cardLast4}` : mobile && autoRenew ? 'Tarjeta' : 'Pago por un mes'}</dd></div>
               <div><dt className="text-sm font-bold text-slate-500">Estado del cobro</dt><dd className="mt-1 font-black text-ink">{subscription?.paymentStatus === 'exitoso' ? 'Confirmado por Culqi' : subscription?.paymentStatus || subscription?.status || 'Confirmado'}</dd></div>
             </dl>
           ) : <p className="mt-5 text-slate-600">Aún no registras una suscripción.</p>}
         </div>
 
-        <aside className="border-t border-line pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-2">
+        <aside className={mobile ? 'grid gap-2 [&>button]:mt-0 [&>a]:mt-0 [&>div]:order-last' : 'border-t border-line pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-2'}>
           <div className="flex items-start gap-3 text-sm leading-6 text-slate-600"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-success" /><p>Los cobros se procesan de forma segura mediante Culqi.</p></div>
-          {active ? <Button className="mt-5 w-full" onClick={() => navigate(`/simulacro/${categoryId}?mode=exam`)}>Rendir simulacro</Button> : <Button as={Link} to="/planes" className="mt-5 w-full">Ver plan</Button>}
+          {active ? <Button className="mt-5 w-full" onClick={() => navigate(mobile && !user?.categoryConfirmed ? '/dashboard?chooseCategory=1&practice=exam' : `/simulacro/${categoryId}?mode=exam`)}>Rendir simulacro</Button> : <Button as={Link} to="/planes" className="mt-5 w-full">Ver plan</Button>}
           {autoRenew ? <button type="button" className="mt-3 min-h-11 w-full rounded-lg border border-line px-3 font-bold text-brand hover:bg-blue-50" onClick={() => setCancelOpen(true)}>Cancelar renovación</button> : null}
         </aside>
       </section>

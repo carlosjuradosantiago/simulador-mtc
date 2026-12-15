@@ -5,9 +5,11 @@ import Card from '../components/ui/Card.jsx';
 import StatCard from '../components/ui/StatCard.jsx';
 import { FULL_EXAM_IS_FREE } from '../data/examRules.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useMobilePractice } from '../hooks/useMobilePractice.js';
 import { api, normalizeCategoryName } from '../services/api.js';
 
 export default function ProfilePage() {
+  const mobile = useMobilePractice();
   const { user } = useAuth();
   const [stats, setStats] = useState(user?.stats ?? null);
   const [membership, setMembership] = useState(null);
@@ -55,22 +57,22 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="grid gap-6">
+    <div className={mobile ? 'grid gap-4 p-4' : 'grid gap-6'}>
       <div>
         <h1 className="text-3xl font-black">Perfil</h1>
         <p className="mt-2 text-slate-600">Datos de tu cuenta y estadísticas generales.</p>
       </div>
-      <Card className="p-6">
-        <div className="flex flex-wrap items-center gap-6">
-          <span className="grid h-24 w-24 place-items-center rounded-full bg-blue-100 text-3xl font-black text-brand">{user?.avatar ?? 'CM'}</span>
-          <div className="flex-1">
-            <h2 className="text-3xl font-black">{user?.name}</h2>
+      <Card className="p-6 max-md:min-w-0 max-md:p-4">
+        <div className="flex flex-wrap items-center gap-6 max-md:gap-3">
+          <span className="grid h-24 w-24 place-items-center rounded-full bg-blue-100 text-3xl font-black text-brand max-md:hidden">{user?.avatar ?? 'CM'}</span>
+          <div className={mobile ? 'min-w-0 flex-1 wrap-anywhere' : 'flex-1'}>
+            <h2 className="text-3xl font-black max-md:text-2xl">{user?.name}</h2>
             <div className="mt-3 grid gap-2 text-sm text-slate-600">
-              <span className="inline-flex items-center gap-2"><Mail className="h-4 w-4 text-brand" /> {user?.email}</span>
+              <span className="inline-flex items-center gap-2"><Mail className="h-4 w-4 text-brand max-md:shrink-0" /> {user?.email}</span>
               <span className="flex flex-wrap items-center gap-2">
                 <User className="h-4 w-4 text-brand" />
                 Categoría principal {user?.categoryConfirmed ? normalizeCategoryName(user?.category) : 'sin elegir'}
-                <Link to="/dashboard?chooseCategory=1" className="font-bold text-brand hover:underline">Cambiar</Link>
+                <Link to="/dashboard?chooseCategory=1" className={mobile ? 'inline-flex min-h-11 items-center rounded-lg border border-line px-3 font-bold text-brand' : 'font-bold text-brand hover:underline'}>Cambiar</Link>
               </span>
               <span className="inline-flex items-center gap-2"><Calendar className="h-4 w-4 text-brand" /> Registro {user?.registeredAt}</span>
               <span className="inline-flex items-center gap-2"><Calendar className="h-4 w-4 text-brand" /> {FULL_EXAM_IS_FREE ? 'Acceso al simulador' : `Plan ${membership?.planName ?? 'Sin membresía activa'}`}</span>
