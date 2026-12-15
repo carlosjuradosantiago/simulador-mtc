@@ -16,6 +16,7 @@ for (const { categoryId, slug, questions } of published.categories) {
   assert.equal(round.length, 5, slug);
   assert.equal(new Set(round.map(({ id }) => id)).size, 5, slug);
   for (const item of round) {
+    assert.equal(item.options.length, 4, slug);
     const position = questions.findIndex(({ id }) => id === item.id);
     assert.notEqual(position, -1, slug);
     const source = questions[position];
@@ -31,10 +32,13 @@ for (const { categoryId, slug, questions } of published.categories) {
   const completed = { categoryId, answers };
   const restored = parseGuestRound(JSON.stringify(completed), guest);
   assert.deepEqual(restored, completed);
+  assert.deepEqual(parseGuestRound(JSON.stringify(completed)), completed);
   assert.equal(scoreGuestRound(round, restored.answers), 4);
 }
 
 for (const raw of [null, '{', '{"categoryId":999,"answers":[0,0,0,0,0]}', '{"categoryId":25,"answers":[0,0,0,0,6]}', '{"categoryId":25,"answers":[0]}']) {
   assert.equal(parseGuestRound(raw, guest), null);
 }
+assert.equal(parseGuestRound('{"categoryId":25,"answers":[0,0,0,0,4]}'), null);
+assert.equal(parseGuestRound('{"categoryId":25,"answers":[0,0,0,0]}'), null);
 console.log('Guest practice uses five curated public questions per category and restores valid results.');

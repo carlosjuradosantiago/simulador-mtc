@@ -1473,7 +1473,10 @@ function renderHtml(sourcePage) {
   const pdfLinks = renderPdfLinks(page);
   const questionLinks = renderQuestionLinks(page);
   const topicLinks = renderTopicLinks(page);
-  const secondaryCta = page.secondaryCta || (page.categorySlug ? `/mtc-official/${categories.find((category) => category.slug === page.categorySlug)?.pdf}` : '/examen-mtc-preguntas');
+  const category = categories.find((item) => item.slug === page.categorySlug);
+  const questionCategory = page.type === 'Quiz' ? category : null;
+  const questionNumber = page.question?.number ?? page.questionVariants?.[0].sources[0].number;
+  const secondaryCta = page.secondaryCta || (category ? `/mtc-official/${category.pdf}` : '/examen-mtc-preguntas');
   const secondaryCtaText = page.secondaryCtaText || (page.categorySlug ? 'Abrir balotario PDF' : 'Ver preguntas y temas');
 
   return `<!doctype html>
@@ -1604,17 +1607,43 @@ function renderHtml(sourcePage) {
       summary { cursor:pointer; font-weight:900; }
       .footer { border-top:1px solid var(--line); background:var(--deep); color:#d7e5ff; padding:28px 0; }
       .footer p { margin:0; line-height:1.6; }
-      @media (max-width: 760px) {
-        .topbar { align-items:flex-start; flex-direction:column; padding:14px 0; }
-        nav { gap:10px; }
-        .hero-grid, .grid.three { grid-template-columns:1fr; }
-        .hero-grid { padding:30px 0; }
-        h1 { font-size:36px; }
-        .quiz-panel h2 { font-size:24px; }
-        .question-text { font-size:18px; }
-        .question-media-grid { grid-template-columns:1fr; }
+      .mobile-guest, .mobile-source { display:none; }
+      @media (max-width: 767.98px) {
+        body { overflow-wrap:anywhere; }
+        header { position:static; }
+        .topbar { align-items:stretch; flex-direction:column; gap:0; padding-top:4px; }
+        .logo { align-self:flex-start; font-size:19px; gap:8px; }
+        .mark { width:32px; height:32px; flex-basis:32px; }
+        nav { justify-content:space-between; gap:0 6px; font-size:13px; }
+        nav a[href="/"] { display:none; }
+        .logo, nav a, .source-list a, .source-pills a, .question-directory a, .footer a { display:inline-flex; align-items:center; min-height:44px; }
+        nav a { min-width:44px; justify-content:center; }
+        .footer a, .notice a, .current-rule a { text-decoration:underline; text-underline-offset:3px; }
+        section { padding:18px 0; }
+        .hero { padding:0; }
+        .hero-grid, .grid.three, .question-media-grid { grid-template-columns:minmax(0,1fr); }
+        .hero-grid { padding:16px 0; gap:14px; }
+        .eyebrow, .hero-card img.brand-hero { display:none; }
+        h1 { margin:0; font-size:clamp(24px,6vw,30px); line-height:1.16; }
+        .lead, .notice, .answer-panel p { margin-top:10px; font-size:16px; line-height:1.45; }
+        .actions { display:grid; gap:8px; margin-top:14px; }
+        .btn { min-height:48px; padding:8px 12px; text-align:center; }
+        .hero-card div { padding:12px; }
+        .answer-section, .quiz-section { padding-top:12px; }
+        .quiz-panel, .quiz-answer, .sample-answer, .answer-panel { padding:12px; }
+        .answer-panel h2, .quiz-panel h2, .question-variant h3, .sample-question h3, .topic-question h3 { font-size:20px; }
+        .question-text { font-size:18px; line-height:1.4; }
+        .quiz-options li { gap:8px; padding:10px; }
         .question-directory ul { columns:1; }
-        .answer-panel { padding:18px; }
+        .question-page .hero .actions, .question-page .hero .notice, .question-page .hero-card div, .question-page .hero-card.no-image { display:none; }
+        .question-page .hero-grid { gap:10px; padding:12px 0; }
+        .question-page .lead { display:none; }
+        .question-page .mobile-source { display:block; margin:6px 0 0; font-size:14px; font-weight:700; color:#40536f; }
+        .question-page .hero-card img.question-hero { height:auto; max-height:160px; padding:6px; }
+        .question-page .answer-panel h2 { font-size:18px; }
+        .question-page .answer-panel .answer-label { margin:0; font-size:13px; }
+        .question-page .answer-panel h2 + p { color:var(--deep); font-weight:600; }
+        .question-page .mobile-guest { display:grid; gap:8px; margin-top:12px; }
       }
     </style>
   </head>
@@ -1634,20 +1663,21 @@ function renderHtml(sourcePage) {
         </nav>
       </div>
     </header>
-    <main>
+    <main${questionCategory ? ' class="question-page"' : ''}>
       <section class="hero">
         <div class="wrap hero-grid">
           <div>
             <span class="eyebrow">Preparación para licencia de conducir en Perú</span>
             <h1>${escapeHtml(page.h1)}</h1>
-            <p class="lead">${escapeHtml(page.description)}</p>
+            <p class="lead">${escapeHtml(page.description)}</p>${questionCategory ? `
+            <p class="mobile-source">Balotario ${questionCategory.code} · Pregunta ${questionNumber}</p>` : ''}
             <div class="actions">
               <a class="btn primary" href="${escapeHtml(page.primaryCta)}">${escapeHtml(page.ctaText)}</a>
               <a class="btn secondary" href="${escapeHtml(secondaryCta)}">${escapeHtml(secondaryCtaText)}</a>
             </div>
             <p class="notice">${escapeHtml(disclaimer)}</p>
           </div>
-          <aside class="hero-card" aria-label="Vista previa de Simulador MTC">
+          <aside class="hero-card${questionCategory && !page.heroImage ? ' no-image' : ''}" aria-label="Vista previa de Simulador MTC">
             <img class="${page.heroImage ? 'question-hero' : 'brand-hero'}" src="${heroImageUrl}" width="${heroImageWidth}" height="${heroImageHeight}" loading="eager" fetchpriority="high" decoding="async" alt="${escapeHtml(page.heroImage ? `Imagen de la pregunta: ${page.h1}` : 'Símbolo de Simulador MTC')}">
             <div>
               <strong>${page.heroImage ? 'Imagen conservada desde el balotario.' : 'Practica por categoría y revisa tus errores.'}</strong>
@@ -1660,7 +1690,11 @@ function renderHtml(sourcePage) {
         <div class="wrap answer-panel">
           <p class="answer-label">Respuesta breve</p>
           <h2 id="respuesta-breve">Lo esencial</h2>
-          <p>${escapeHtml(page.intro)}</p>
+          <p>${escapeHtml(page.intro)}</p>${questionCategory ? `
+          <div class="mobile-guest">
+            <a class="btn primary" href="/practica-invitado/${questionCategory.categoryId}">Probar 5 preguntas sin cuenta</a>
+            <a class="btn secondary" href="${escapeHtml(secondaryCta)}">${escapeHtml(secondaryCtaText)}</a>
+          </div>` : ''}
           <p class="reviewed">Revisión editorial: ${contentLastReviewedLabel}. Contrastado con publicaciones oficiales enlazadas en esta página.</p>
         </div>
       </section>

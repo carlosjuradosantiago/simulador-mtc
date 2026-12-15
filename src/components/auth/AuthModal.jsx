@@ -1,5 +1,5 @@
 import { ArrowRight, Eye, EyeOff, KeyRound, Mail, RefreshCw, ShieldCheck, User, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BRAND_NAME } from '../../data/brand.js';
 import { fallbackLicenseCategories, getCategoryById } from '../../data/vehicleChoices.js';
@@ -15,6 +15,12 @@ const AUTH_CALLBACK_ORIGIN_BY_HOST = {
 };
 const PENDING_GOOGLE_CATEGORY_KEY = 'simulamanejo:pending-google-category';
 const VISITOR_KEY = 'simuladormtc:visitorId';
+const mobileLayout = window.matchMedia('(width < 48rem)');
+
+function subscribeLayout(onChange) {
+  mobileLayout.addEventListener('change', onChange);
+  return () => mobileLayout.removeEventListener('change', onChange);
+}
 
 function trackAuthEvent(type, metadata) {
   api.trackEvent({
@@ -67,7 +73,7 @@ function PasswordInput({ label, ...props }) {
           aria-pressed={visible}
           title={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
           onClick={() => setVisible((current) => !current)}
-          className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-brand focus:outline-none focus:ring-2 focus:ring-brand"
+          className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-brand focus:outline-none focus:ring-2 focus:ring-brand md:h-10 md:w-10"
         >
           {visible ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
         </button>
@@ -77,6 +83,7 @@ function PasswordInput({ label, ...props }) {
 }
 
 export default function AuthModal() {
+  const mobile = useSyncExternalStore(subscribeLayout, () => mobileLayout.matches);
   const dialogRef = useRef(null);
   const backdropPointerDownRef = useRef(false);
   const authOpenTrackedRef = useRef(false);
@@ -141,6 +148,12 @@ export default function AuthModal() {
       setResetForm((currentForm) => ({ ...currentForm, email: authModal.email }));
     }
   }, [authModal.category, authModal.email, authModal.mode, authModal.open]);
+
+  useEffect(() => {
+    if (mobile && error) {
+      dialogRef.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+  }, [mobile, error]);
 
   if (!authModal.open) return null;
 
@@ -314,6 +327,21 @@ export default function AuthModal() {
     setNotice(result.message);
   };
 
+  const googleButton = (
+    <Button type="button" variant={mobile ? 'primary' : 'secondary'} className="w-full" disabled={busy} onClick={handleGoogleLogin}>
+      <Mail className="hidden h-5 w-5 md:block" aria-hidden="true" />
+      {googleLoading ? 'Abriendo Google...' : mode === 'register' ? 'Crear con Google' : 'Entrar con Google'}
+    </Button>
+  );
+  const signInButton = (
+    <button type="button" className="min-h-11 text-center font-bold text-brand" onClick={() => switchMode('login')}>Ya tengo cuenta</button>
+  );
+  const terms = (
+    <p className="text-sm leading-5 text-slate-600 md:leading-6">
+      Al crear tu cuenta, aceptas los <Link className="font-bold text-brand hover:underline" to="/terminos-y-condiciones" target="_blank" rel="noopener noreferrer">Términos y condiciones</Link> y confirmas que leíste la <Link className="font-bold text-brand hover:underline" to="/politica-de-privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</Link>.
+    </p>
+  );
+
   return (
     <dialog
       ref={dialogRef}
@@ -333,15 +361,15 @@ export default function AuthModal() {
         backdropPointerDownRef.current = false;
         if (clickedBackdrop) closeAuthModal();
       }}
-      className="m-auto max-h-[94vh] w-[min(94vw,540px)] overflow-y-auto rounded-lg border border-line bg-white p-0 text-ink shadow-2xl"
+      className="m-auto max-h-[94vh] w-[min(94vw,540px)] overflow-y-auto rounded-lg border border-line bg-white p-0 text-ink shadow-2xl max-md:max-h-[94dvh] max-md:overscroll-contain"
     >
-      <div className="p-5 sm:p-7">
-        <div className="mb-6 flex items-start justify-between gap-4">
+      <div className="p-4 md:p-7">
+        <div className="mb-3 flex items-start justify-between gap-4 md:mb-6">
           <div>
-            <p className="font-bold text-brand">{BRAND_NAME}</p>
-            <h2 id="auth-title" className="mt-1 font-display text-3xl font-black">{titleByMode[mode]}</h2>
+            <p className="font-bold text-brand max-md:text-sm">{BRAND_NAME}</p>
+            <h2 id="auth-title" className="font-display text-2xl font-black md:mt-1 md:text-3xl">{titleByMode[mode]}</h2>
             {mode === 'register' && selectedCategory ? (
-              <p className="mt-2 text-base text-slate-600">
+              <p className="mt-2 text-base text-slate-600 max-md:hidden">
                 Prepararemos todo para {selectedCategory.vehicle}, licencia {selectedCategory.title}.
               </p>
             ) : null}
@@ -352,19 +380,17 @@ export default function AuthModal() {
         </div>
 
         {mode === 'login' ? (
-          <form className="grid gap-4" onSubmit={handleLogin}>
-            <Input label="Correo" type="email" autoComplete="email" value={loginForm.email} onChange={(event) => setLoginForm({ ...loginForm, email: event.target.value })} required autoFocus />
+          <form className="grid gap-3 max-md:grid-cols-1 max-md:[&>label]:gap-1 md:gap-4" onSubmit={handleLogin}>
+            {mobile && googleButton}
+            <Input label="Correo" type="email" autoComplete="email" value={loginForm.email} onChange={(event) => setLoginForm({ ...loginForm, email: event.target.value })} required autoFocus={!mobile} />
             <PasswordInput label="Contraseña" autoComplete="current-password" value={loginForm.password} onChange={(event) => setLoginForm({ ...loginForm, password: event.target.value })} required />
             <Feedback error={error} notice={notice} />
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            <Button type="submit" variant={mobile ? 'secondary' : 'primary'} size="lg" className="w-full" disabled={busy}>
               {loading ? 'Ingresando...' : 'Entrar'}
               <ArrowRight className="h-5 w-5" />
             </Button>
-            <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={handleGoogleLogin}>
-              <Mail className="h-5 w-5" />
-              {googleLoading ? 'Abriendo Google...' : 'Entrar con Google'}
-            </Button>
-            <div className="flex flex-wrap items-center justify-between gap-3 text-base font-bold">
+            {!mobile && googleButton}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-base font-bold max-md:gap-1 max-md:text-sm max-md:[&>button]:min-h-11">
               <button type="button" className="text-brand" onClick={() => switchMode('register')}>Crear cuenta</button>
               <button type="button" className="text-slate-500 hover:text-brand" onClick={() => {
                 setResetForm((currentForm) => ({ ...currentForm, email: loginForm.email }));
@@ -377,13 +403,13 @@ export default function AuthModal() {
         ) : null}
 
         {mode === 'register' ? (
-          <form className="grid gap-4" onSubmit={handleRegister}>
-            <label className="grid gap-2 font-bold text-ink">
+          <form className="grid gap-3 max-md:grid-cols-1 max-md:[&>label]:gap-1 md:gap-4" onSubmit={handleRegister}>
+            <label className="grid gap-2 font-bold text-ink max-md:min-w-0 max-md:text-sm">
               ¿Qué licencia vas a sacar?
               <select
                 value={registerForm.category}
                 onChange={(event) => setRegisterForm({ ...registerForm, category: Number(event.target.value) || '' })}
-                className="min-h-12 rounded-lg border border-line bg-white px-4 text-base font-normal focus:border-brand focus:outline-none focus:ring-4 focus:ring-blue-100"
+                className="min-h-12 rounded-lg border border-line bg-white px-4 text-base font-normal focus:border-brand focus:outline-none focus:ring-4 focus:ring-blue-100 max-md:w-full max-md:min-w-0 max-md:px-3"
                 required
                 autoFocus
               >
@@ -393,22 +419,25 @@ export default function AuthModal() {
                 ))}
               </select>
             </label>
+            {mobile && (
+              <>
+                {terms}
+                {googleButton}
+                {signInButton}
+                <p className="border-t border-line pt-3 text-sm font-bold text-slate-600">O crea tu cuenta con correo</p>
+              </>
+            )}
             <Input label="Tu nombre" autoComplete="name" value={registerForm.name} onChange={(event) => setRegisterForm({ ...registerForm, name: event.target.value })} required />
             <Input label="Tu correo" type="email" autoComplete="email" value={registerForm.email} onChange={(event) => setRegisterForm({ ...registerForm, email: event.target.value })} required />
             <PasswordInput label="Crea una contraseña" autoComplete="new-password" minLength={8} value={registerForm.password} onChange={(event) => setRegisterForm({ ...registerForm, password: event.target.value })} required />
-            <p className="text-sm leading-6 text-slate-600">
-              Al crear tu cuenta, aceptas los <Link className="font-bold text-brand hover:underline" to="/terminos-y-condiciones" target="_blank" rel="noopener noreferrer">Términos y condiciones</Link> y confirmas que leíste la <Link className="font-bold text-brand hover:underline" to="/politica-de-privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</Link>.
-            </p>
+            {!mobile && terms}
             <Feedback error={error} notice={notice} />
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            <Button type="submit" variant={mobile ? 'secondary' : 'primary'} size="lg" className="w-full" disabled={busy}>
               {loading ? 'Creando cuenta...' : 'Crear y practicar'}
               <User className="h-5 w-5" />
             </Button>
-            <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={handleGoogleLogin}>
-              <Mail className="h-5 w-5" />
-              {googleLoading ? 'Abriendo Google...' : 'Crear con Google'}
-            </Button>
-            <button type="button" className="min-h-11 text-center font-bold text-brand" onClick={() => switchMode('login')}>Ya tengo cuenta</button>
+            {!mobile && googleButton}
+            {!mobile && signInButton}
           </form>
         ) : null}
 

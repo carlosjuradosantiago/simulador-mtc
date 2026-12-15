@@ -68,6 +68,8 @@ export default function VehicleStartPanel({
   onCategoryChange,
   onStart,
   startTo,
+  landing = false,
+  guestResult,
   guestPractice = false,
   adaptiveTo,
   fullExamTo,
@@ -143,6 +145,7 @@ export default function VehicleStartPanel({
     : null;
   const startButtonClass = cn(
     'inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-lg border-2 border-brand px-4 text-center font-display text-lg font-black transition focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-brand sm:px-6 sm:text-xl',
+    landing && 'max-md:gap-2 max-md:px-2 max-md:text-base',
     showQuickFirst
       ? 'bg-brand text-white shadow-[0_5px_0_#173f8f] hover:bg-blue-700'
       : 'bg-white text-brand hover:bg-blue-50',
@@ -158,14 +161,18 @@ export default function VehicleStartPanel({
     <section
       className={cn(
         'mx-auto max-w-5xl rounded-lg border-2 p-5 sm:p-6',
+        landing && 'max-md:mt-3 max-md:p-4',
         showQuickFirst
           ? 'mt-6 border-brand bg-blue-50 shadow-[0_8px_0_#cfe0ff]'
           : 'mt-6 border-line bg-white',
       )}
       aria-labelledby="quick-practice-title"
     >
-      <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(260px,0.7fr)] sm:items-end">
-        <div>
+      <div className={cn(
+        'grid gap-5 sm:items-end',
+        landing ? 'max-md:gap-3 md:grid-cols-[minmax(0,1fr)_minmax(260px,0.7fr)]' : 'sm:grid-cols-[minmax(0,1fr)_minmax(260px,0.7fr)]',
+      )}>
+        <div className={landing ? 'max-md:hidden' : undefined}>
           <p className={cn('text-sm font-black uppercase', showQuickFirst ? 'text-brand' : 'text-slate-500')}>
             {showQuickFirst ? 'Tu primera meta' : 'Meta diaria · 5 preguntas'}
           </p>
@@ -184,9 +191,28 @@ export default function VehicleStartPanel({
         </div>
 
         <div>
+          {landing ? (
+            <div className="text-center md:hidden">
+              <h2 className="font-display text-xl font-black text-ink">
+                {guestResult ? 'Continúa con una cuenta' : 'Práctica corta'}
+              </h2>
+              <p className="mt-1 text-sm leading-5 text-slate-700">
+                {guestResult ? 'Ya usaste tu ronda sin cuenta.' : 'Sin cronómetro y con explicación al instante.'}
+              </p>
+              {guestResult ? (
+                <Link
+                  to={`/#register?category=${selectedCategory.id}&next=${encodeURIComponent(`/simulacro/${selectedCategory.id}?mode=quick&strategy=random`)}`}
+                  className={cn(startButtonClass, 'mt-3')}
+                >
+                  Crear cuenta y practicar
+                  <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
           {showQuickFirst ? (
             <div
-              className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-bold text-brand"
+              className={cn('flex min-h-14 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-bold text-brand', landing && 'max-md:hidden')}
               aria-label="Modo de la primera práctica"
             >
               <Shuffle className="h-5 w-5 shrink-0" />
@@ -246,14 +272,20 @@ export default function VehicleStartPanel({
                   trackPracticeMode(guestPractice ? 'guest' : 'quick', guestPractice ? null : effectivePracticeMode);
                   onStart?.(effectivePracticeMode);
                 }}
-                className={startButtonClass}
+                className={cn(startButtonClass, guestResult && 'max-md:min-h-11 max-md:border-transparent max-md:bg-transparent max-md:text-brand max-md:underline max-md:shadow-none')}
               >
-                <CircleGauge className="h-6 w-6 shrink-0" />
-                {guestPractice ? 'Probar 5 preguntas sin cuenta' : 'Empezar 5 preguntas'}
-                <ArrowRight className="h-6 w-6 shrink-0" />
+                <CircleGauge className="hidden h-6 w-6 shrink-0 md:block" />
+                <span className={guestResult ? 'max-md:hidden' : undefined}>{guestPractice ? 'Probar 5 preguntas sin cuenta' : 'Empezar 5 preguntas'}</span>
+                {guestResult ? <span className="md:hidden">Ver mi resultado de {guestResult.title}</span> : null}
+                <ArrowRight className="h-6 w-6 shrink-0 max-[360px]:hidden" />
               </button>
             )}
-            <p className="mt-2 text-center text-sm text-slate-600">
+            {landing && guestPractice ? (
+              <p className="mt-4 text-center text-sm leading-5 text-slate-700 md:hidden">
+                {!guestResult && '1 ronda gratis sin registro. '}Con una cuenta, hasta {FREE_QUICK_PRACTICE_ATTEMPTS} prácticas cortas gratis.
+              </p>
+            ) : null}
+            <p className={cn('mt-2 text-center text-sm text-slate-600', landing && 'max-md:hidden')}>
               {selectedCategory.title} · {guestPractice ? 'práctica de invitado' : effectivePracticeMode === 'weak' ? 'solo preguntas falladas' : 'selección aleatoria'}
             </p>
           </div>
@@ -265,15 +297,33 @@ export default function VehicleStartPanel({
   return (
     <section className="mx-auto w-full max-w-[1280px] px-4 pb-10 pt-4 sm:px-6 lg:px-8 lg:pb-14 lg:pt-5">
       <div className="mx-auto max-w-5xl text-center">
-        <h1 className="font-display text-3xl font-black text-ink sm:text-4xl lg:text-5xl">
-          {focusSelected && selectedCategory ? `Prepárate para aprobar ${selectedCategory.title} a la primera` : 'Simulador MTC: practica el examen de reglas por categoría'}
+        {landing ? (
+          <div className={cn('text-sm font-bold text-brand md:hidden', selectedCategory && 'flex items-center justify-between gap-2')}>
+            {selectedCategory ? (
+              <>
+                {selectedVehicle.title}
+                <button type="button" onClick={() => onCategoryChange(null)} className="min-h-11 px-1 underline underline-offset-4">Cambiar categoría</button>
+              </>
+            ) : 'Simulador MTC · Examen de reglas'}
+          </div>
+        ) : null}
+        <h1 className={cn('font-display text-3xl font-black text-ink sm:text-4xl lg:text-5xl', landing && 'max-md:mt-1 max-md:text-2xl')}>
+          <span className={landing ? 'max-md:hidden' : undefined}>
+            {focusSelected && selectedCategory ? `Prepárate para aprobar ${selectedCategory.title} a la primera` : 'Simulador MTC: practica el examen de reglas por categoría'}
+          </span>
+          {landing ? <span className="md:hidden">{selectedCategory ? `${selectedCategory.title} · ${selectedCategory.shortLabel}` : 'Elige tu vehículo'}</span> : null}
         </h1>
-        <p className="mx-auto mt-2 max-w-2xl text-base leading-6 text-slate-600 sm:text-lg sm:leading-7">
+        {landing && guestPractice && !selectedCategory ? (
+          <p className="mt-1 text-base text-slate-700 md:hidden">
+            {guestResult ? 'Ya usaste tu ronda sin cuenta.' : 'Practica gratis sin registrarte'}
+          </p>
+        ) : null}
+        <p className={cn('mx-auto mt-2 max-w-2xl text-base leading-6 text-slate-600 sm:text-lg sm:leading-7', landing && 'max-md:hidden')}>
           {focusSelected && selectedCategory
             ? `Entrenamiento optimizado para reforzar tus errores y avanzar en ${selectedCategory.vehicle}.`
             : 'Elige tu licencia y entrena con preguntas completas, respuestas explicadas y simulacros de 40 preguntas en 40 minutos.'}
         </p>
-        {!selectedCategory ? <div className="mx-auto mt-4 flex max-w-3xl items-start gap-3 border-y border-blue-200 bg-blue-50 px-4 py-3 text-left sm:items-center sm:px-5">
+        {!selectedCategory ? <div className={cn('mx-auto mt-4 flex max-w-3xl items-start gap-3 border-y border-blue-200 bg-blue-50 px-4 py-3 text-left sm:items-center sm:px-5', landing && 'max-md:hidden')}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-white">
             <BrainCircuit className="h-5 w-5" aria-hidden="true" />
           </span>
@@ -346,6 +396,7 @@ export default function VehicleStartPanel({
       <div className={cn(
         'mx-auto grid gap-4 lg:gap-5',
         selectedCategory ? 'mt-4' : 'mt-6',
+        landing && (selectedCategory ? 'max-md:hidden' : 'max-md:mt-4 max-md:gap-3 sm:grid-cols-3'),
         focusSelected && selectedCategory ? 'max-w-6xl grid-cols-1' : 'max-w-6xl md:grid-cols-3',
       )}>
         {vehicleChoices.map((choice, index) => {
@@ -361,6 +412,7 @@ export default function VehicleStartPanel({
               className={cn(
                 'relative min-w-0 rounded-lg border-2 bg-white text-center transition hover:border-blue-300 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-brand',
                 focusSelected && selectedCategory ? 'flex min-h-16 items-center gap-3 px-4 py-3 text-left' : 'grid min-h-[112px] grid-cols-[128px_minmax(0,1fr)] items-center gap-x-3 p-3 text-left hover:shadow-lg sm:flex sm:min-h-[330px] sm:flex-col sm:p-4 sm:text-center sm:hover:-translate-y-0.5 lg:min-h-[350px] lg:p-5',
+                landing && 'max-sm:min-h-24 max-sm:grid-cols-[96px_minmax(0,1fr)] max-sm:py-2 sm:max-md:min-h-56 max-md:active:border-brand max-md:active:bg-blue-50',
                 selected ? 'border-brand bg-blue-50/40 shadow-[0_8px_0_#cfe0ff]' : 'border-line',
                 selectedCategory && !selected ? (focusSelected ? 'hidden' : 'hidden md:flex') : null,
               )}
@@ -370,7 +422,11 @@ export default function VehicleStartPanel({
                   <CheckCircle2 className="h-6 w-6" />
                 </span>
               ) : null}
-              <span className={cn('items-center justify-center', focusSelected && selectedCategory ? 'hidden' : 'col-start-1 row-span-2 row-start-1 flex h-24 w-32 sm:h-[220px] sm:w-full sm:col-auto sm:row-auto lg:h-[235px]')}>
+              <span className={cn(
+                'items-center justify-center',
+                focusSelected && selectedCategory ? 'hidden' : 'col-start-1 row-span-2 row-start-1 flex h-24 w-32 sm:h-[220px] sm:w-full sm:col-auto sm:row-auto lg:h-[235px]',
+                landing && 'max-sm:h-18 max-sm:w-24 sm:max-md:h-28',
+              )}>
                 <img
                   src={choice.image}
                   alt={choice.imageAlt}
@@ -382,12 +438,17 @@ export default function VehicleStartPanel({
                 />
               </span>
               {focusSelected && selectedCategory ? <CheckCircle2 className="h-6 w-6 shrink-0 text-brand" /> : null}
-              <span className={cn('block font-display font-black leading-tight text-ink', focusSelected && selectedCategory ? 'text-lg' : 'col-start-2 row-start-1 self-end text-xl sm:col-auto sm:row-auto sm:mt-1 sm:self-auto sm:text-3xl')}>{choice.title}</span>
+              <span className={cn(
+                'block font-display font-black leading-tight text-ink',
+                focusSelected && selectedCategory ? 'text-lg' : 'col-start-2 row-start-1 self-end text-xl sm:col-auto sm:row-auto sm:mt-1 sm:self-auto sm:text-3xl',
+                landing && 'max-[360px]:text-lg sm:max-md:text-lg',
+              )}>{choice.title}</span>
               <span
                 className={cn(
                   'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 font-bold',
                   focusSelected && selectedCategory ? 'ml-auto min-h-10 w-auto' : 'col-start-2 row-start-2 mt-2 min-h-11 w-full self-start sm:col-auto sm:row-auto sm:mt-auto sm:min-h-12 sm:self-auto',
                   selected ? 'bg-brand text-white' : 'bg-slate-100 text-brand',
+                  landing && 'max-sm:mt-1 max-sm:min-h-0 max-sm:justify-start max-sm:bg-transparent max-sm:p-0 max-md:text-sm sm:max-md:px-1',
                 )}
               >
                 {selected ? `${selectedCategory.title} · ${selectedCategory.shortLabel}` : 'Elegir categoría'}
@@ -402,6 +463,7 @@ export default function VehicleStartPanel({
         <div className={cn(
           'mx-auto mt-3 grid max-w-6xl grid-cols-2 gap-2',
           focusSelected ? 'md:grid' : 'md:hidden',
+          landing && 'max-md:hidden',
         )} aria-label="Cambiar de vehículo">
           {vehicleChoices
             .filter((choice) => choice.id !== selectedVehicle?.id)
@@ -421,7 +483,7 @@ export default function VehicleStartPanel({
 
       {selectedCategory ? (
         <>
-          <div className="mx-auto mt-4 max-w-5xl border-l-4 border-brand bg-blue-50 px-4 py-3">
+          <div className={cn('mx-auto mt-4 max-w-5xl border-l-4 border-brand bg-blue-50 px-4 py-3', landing && 'max-md:hidden')}>
             <p className="font-display text-base font-black text-ink sm:text-lg">
               {selectedCategory.title} · {selectedCategory.vehicle}
             </p>
@@ -483,9 +545,22 @@ export default function VehicleStartPanel({
           {showQuickFirst ? null : quickPracticeSection}
         </>
       ) : (
-        <p className="mx-auto mt-5 max-w-2xl text-center text-base font-bold text-slate-600">
-          Toca un vehículo para elegir la categoría que aparece en tu licencia.
-        </p>
+        <>
+          <p className={cn('mx-auto mt-5 max-w-2xl text-center text-base font-bold text-slate-600', landing && 'max-md:hidden')}>
+            Toca un vehículo para elegir la categoría que aparece en tu licencia.
+          </p>
+          {landing ? (
+            <div className="mx-auto mt-4 max-w-sm text-center text-sm leading-5 text-slate-700 md:hidden">
+              {guestPractice ? (
+                <p>{!guestResult && '1 ronda gratis de 5 preguntas. '}Con una cuenta, hasta {FREE_QUICK_PRACTICE_ATTEMPTS} prácticas cortas gratis.</p>
+              ) : null}
+              <a href="/metodologia-simulador-mtc" className="mt-1 inline-flex min-h-11 items-center justify-center gap-2 font-bold text-brand underline underline-offset-4">
+                <BrainCircuit className="h-5 w-5 shrink-0" aria-hidden="true" />
+                Cómo funciona el entrenamiento con IA
+              </a>
+            </div>
+          ) : null}
+        </>
       )}
 
       {progress ? (
@@ -540,7 +615,7 @@ export default function VehicleStartPanel({
           <p className="text-sm font-bold text-emerald-700">Material oficial para estudiar</p>
           <p className="font-display text-xl font-black text-ink">Balotarios oficiales del MTC</p>
         </div>
-        <Link to="/materiales" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-success px-5 font-bold text-white hover:bg-emerald-700">
+        <Link to="/materiales" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-emerald-800 px-5 font-bold text-white hover:bg-emerald-700 md:bg-success">
           Ver PDF
           <ArrowRight className="h-5 w-5" />
         </Link>

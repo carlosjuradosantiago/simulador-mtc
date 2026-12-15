@@ -10,6 +10,7 @@ import {
 import { fallbackLicenseCategories } from '../data/vehicleChoices.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { api } from '../services/api.js';
+import { readStoredRound } from '../utils/guestPractice.js';
 import { parseAuthFragment, safeInternalPath } from '../utils/navigation.js';
 
 const licenseGuides = [
@@ -37,6 +38,7 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const [categories, setCategories] = useState(fallbackLicenseCategories);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+  const [guestRound] = useState(readStoredRound);
   const [planPrice, setPlanPrice] = useState(1200);
   const canNavigateDirectly = loading || isAuthenticated;
 
@@ -122,6 +124,8 @@ export default function LandingPage() {
   return (
     <>
       <VehicleStartPanel
+        landing
+        guestResult={!canNavigateDirectly && fallbackLicenseCategories.find(({ id }) => id === guestRound?.categoryId)}
         categories={categories}
         selectedCategoryId={selectedCategoryId}
         onCategoryChange={setSelectedCategoryId}
@@ -139,8 +143,8 @@ export default function LandingPage() {
 
       {!FULL_EXAM_IS_FREE ? (
         <section className="border-y border-line bg-slate-50" aria-labelledby="subscription-cta-title">
-          <div className="mx-auto grid max-w-5xl gap-5 px-5 py-8 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:px-6">
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden="true">
+          <div className="mx-auto grid max-w-5xl gap-4 px-5 py-6 sm:items-center sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-5 md:py-8">
+            <span className="hidden h-12 w-12 place-items-center rounded-full bg-emerald-100 text-emerald-700 md:grid" aria-hidden="true">
               <BadgeCheck className="h-6 w-6" />
             </span>
             <div>

@@ -13,9 +13,9 @@ export default function PublicHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
-      <div className="mx-auto flex min-h-[72px] max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <BrandLogo compact className="sm:hidden" />
-        <BrandLogo className="hidden sm:inline-flex" />
+      <div className="mx-auto flex min-h-16 max-w-[1440px] items-center gap-2 px-2 min-[400px]:gap-3 sm:px-6 md:min-h-[72px] lg:px-8">
+        <BrandLogo compact className="md:hidden" />
+        <BrandLogo className="hidden md:inline-flex" />
 
         <nav aria-label="Navegación principal" className="ml-auto hidden items-center gap-5 lg:flex">
           <NavLink to="/" end className={navLinkClass}>Entrenar</NavLink>
@@ -25,14 +25,14 @@ export default function PublicHeader() {
           <NavLink to="/contacto" className={navLinkClass}>Contacto</NavLink>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 lg:ml-3">
+        <div className="ml-auto flex items-center gap-2 max-[390px]:gap-1.5 max-[360px]:gap-1 max-[360px]:text-[13px] min-[360px]:max-md:text-sm lg:ml-3">
           <Link
             to="/planes"
             aria-label="Ver planes"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 font-bold text-brand hover:border-brand hover:bg-blue-50 lg:hidden"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 font-bold text-brand hover:border-brand hover:bg-blue-50 max-[390px]:px-2 max-[360px]:px-1 lg:hidden"
           >
-            <CreditCard className="h-5 w-5" aria-hidden="true" />
-            <span className="sm:hidden min-[760px]:inline">Planes</span>
+            <CreditCard className="hidden h-5 w-5 md:block" aria-hidden="true" />
+            Planes
           </Link>
           {isAuthenticated ? (
             <Link
@@ -49,20 +49,19 @@ export default function PublicHeader() {
                 type="button"
                 aria-label="Iniciar sesión"
                 onClick={() => openAuthModal('login')}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 font-bold text-brand hover:border-brand hover:bg-blue-50 sm:px-4"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 font-bold text-brand hover:border-brand hover:bg-blue-50 max-[390px]:px-2 max-[360px]:px-1 sm:px-4"
               >
-                <LogIn className="h-5 w-5" aria-hidden="true" />
-                <span className="hidden min-[430px]:inline">Iniciar sesión</span>
+                <LogIn className="hidden h-5 w-5 min-[460px]:block" aria-hidden="true" />
+                Iniciar sesión
               </button>
               <button
                 type="button"
                 aria-label="Crear cuenta"
                 onClick={() => openAuthModal('register')}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-3 font-bold text-white hover:bg-blue-700 sm:px-4"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-3 font-bold text-white hover:bg-blue-700 max-[390px]:px-2 max-[360px]:px-1 sm:px-4"
               >
-                <UserPlus className="h-5 w-5" aria-hidden="true" />
-                <span className="hidden sm:inline">Crear cuenta</span>
-                <span className="sm:hidden">Crear</span>
+                <UserPlus className="hidden h-5 w-5 min-[460px]:block" aria-hidden="true" />
+                Crear cuenta
               </button>
             </>
           )}

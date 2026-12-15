@@ -311,6 +311,14 @@ async function main() {
     }
 
     const generatedQuestion = generatedQuestionByFile.get(file);
+    if (generatedQuestion || questionPages.has(file)) {
+      const slug = generatedQuestion ? generatedQuestion.categorySlugs[0] : 'a1';
+      const { categoryId, code } = categoryByFile.get(`simulador-mtc-${slug}.html`);
+      const mobile = firstMatch(html, /<div class="mobile-guest">([\s\S]*?)<\/div>/, 'acciones móviles', file);
+      assert(mobile.includes(`href="/practica-invitado/${categoryId}">Probar 5 preguntas sin cuenta</a>`), `${file}: la prueba móvil no conserva la categoría`);
+      assert(mobile.includes(`href="/mtc-official/balotario_${code}.pdf"`), `${file}: falta el PDF móvil de la categoría`);
+      assert(html.includes(`href="/#register?category=${categoryId}&amp;next=`), `${file}: se perdió el registro de escritorio`);
+    }
     if (generatedQuestion) {
       assert(types.has('Quiz'), `${file}: falta schema Quiz`);
       assert(html.includes('Alternativas, respuesta y fuente'), `${file}: falta el bloque verificable`);

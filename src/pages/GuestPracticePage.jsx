@@ -7,26 +7,9 @@ import { fallbackLicenseCategories } from '../data/vehicleChoices.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { api } from '../services/api.js';
 import { cn } from '../utils/cn.js';
-import { parseGuestRound, scoreGuestRound } from '../utils/guestPractice.js';
+import { readStoredRound, scoreGuestRound, storeRound } from '../utils/guestPractice.js';
 
-const ROUND_KEY = 'simuladormtc:guest-round:v1';
 const VISITOR_KEY = 'simuladormtc:visitorId';
-
-function readStoredRound() {
-  try {
-    return parseGuestRound(window.localStorage.getItem(ROUND_KEY), questionsByCategory);
-  } catch {
-    return null;
-  }
-}
-
-function storeRound(round) {
-  try {
-    window.localStorage.setItem(ROUND_KEY, JSON.stringify(round));
-  } catch {
-    // El resultado sigue visible en esta pestaña.
-  }
-}
 
 function trackGuest(type, categoryId) {
   let visitorId = null;
@@ -43,11 +26,12 @@ function guestToQuick(categoryId) {
 
 function GuestRound({ category }) {
   const { openAuthModal } = useAuth();
-  const [stored, setStored] = useState(readStoredRound);
+  const [stored, setStored] = useState(() => readStoredRound(questionsByCategory));
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState(null);
   const [answers, setAnswers] = useState([]);
   const headingRef = useRef(null);
+  const feedbackRef = useRef(null);
   const resultCategory = stored
     ? fallbackLicenseCategories.find(({ id }) => id === stored.categoryId) ?? category
     : category;
@@ -58,8 +42,26 @@ function GuestRound({ category }) {
   const finished = Boolean(stored);
 
   useEffect(() => {
-    headingRef.current?.focus();
-  }, [index, finished]);
+    const showFeedback = revealed && !finished;
+    if (!window.matchMedia('(width < 48rem)').matches) {
+      if (!showFeedback) headingRef.current?.focus();
+      return;
+    }
+    if (!showFeedback) {
+      headingRef.current?.focus({ preventScroll: true });
+      if (index > 0) window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+
+    const feedback = feedbackRef.current;
+    const form = feedback.closest('form');
+    feedback.focus({ preventScroll: true });
+    const available = window.innerHeight - parseFloat(getComputedStyle(feedback).scrollMarginTop);
+    const fits = form.getBoundingClientRect().bottom - feedback.getBoundingClientRect().top <= available;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    if (fits) form.scrollIntoView({ block: 'end', behavior });
+    else feedback.scrollIntoView({ block: 'start', behavior });
+  }, [index, finished, revealed]);
 
   function confirmAnswer(event) {
     event.preventDefault();
@@ -82,13 +84,13 @@ function GuestRound({ category }) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12" aria-labelledby="guest-practice-title">
-      <header className="mb-5">
-        <p className="text-sm font-black uppercase tracking-wide text-brand">{resultCategory.title} · {resultCategory.vehicle}</p>
-        <h1 id="guest-practice-title" className="mt-1 font-display text-3xl font-black leading-tight text-ink sm:text-4xl">
+    <section className="mx-auto w-full max-w-3xl px-4 py-3 md:px-6 md:py-12" aria-labelledby="guest-practice-title">
+      <header className="mb-2 md:mb-5">
+        <p className="text-xs font-black uppercase tracking-wide text-brand md:text-sm">{resultCategory.title} · {resultCategory.vehicle}</p>
+        <h1 id="guest-practice-title" className="mt-1 font-display text-xl font-black leading-tight text-ink md:text-4xl">
           Práctica sin cuenta
         </h1>
-        <p className="mt-2 text-slate-700">Cinco preguntas del balotario de tu licencia, sin cronómetro.</p>
+        <p className="mt-2 text-slate-700 max-md:sr-only">Cinco preguntas del balotario de tu licencia, sin cronómetro.</p>
       </header>
 
       {stored ? (
@@ -131,33 +133,35 @@ function GuestRound({ category }) {
           </ol>
         </>
       ) : (
-        <div className="rounded-lg border border-line bg-white p-4 sm:p-6">
-          <p className="mb-2 text-sm font-bold text-slate-700">Pregunta {index + 1} de {questions.length}</p>
-          <div aria-hidden="true"><ProgressBar value={answers.length * 100 / questions.length} /></div>
-          <form className="mt-5" onSubmit={confirmAnswer}>
+        <div className="bg-white max-md:flex max-md:min-h-[calc(100dvh-8rem)] max-md:flex-col md:rounded-lg md:border md:border-line md:p-6">
+          <div className="max-md:flex max-md:items-center max-md:gap-3">
+            <p className="text-sm font-bold text-slate-700 md:mb-2">Pregunta {index + 1} de {questions.length}</p>
+            <div className="max-md:flex-1" aria-hidden="true"><ProgressBar value={answers.length * 100 / questions.length} /></div>
+          </div>
+          <form className="mt-3 max-md:flex max-md:flex-1 max-md:flex-col md:mt-5" onSubmit={confirmAnswer}>
             <fieldset className="min-w-0" disabled={revealed} aria-labelledby="guest-question">
               <legend className="sr-only">Elige una respuesta</legend>
-              <h2 ref={headingRef} id="guest-question" tabIndex={-1} className="font-display text-xl font-black leading-snug text-ink sm:text-2xl">
+              <h2 ref={headingRef} id="guest-question" tabIndex={-1} className="font-display text-lg font-black leading-snug text-ink max-md:wrap-anywhere md:text-2xl">
                 {question.text}
               </h2>
-              <div className="mt-4 space-y-3">
+              <div className="mt-3 space-y-2 md:mt-4 md:space-y-3">
                 {question.options.map((option, i) => (
                   <label key={i} className={cn(
-                    'flex min-h-12 min-w-0 items-start gap-3 rounded-lg border-2 px-3 py-3 font-semibold text-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand',
+                    'flex min-h-12 min-w-0 items-start gap-2 rounded-lg border-2 px-3 py-2.5 font-semibold text-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand max-md:leading-snug md:gap-3 md:py-3',
                     revealed && i === question.correctIndex ? 'border-emerald-600 bg-emerald-50'
                       : revealed && i === choice ? 'border-red-500 bg-red-50'
                         : i === choice ? 'border-brand bg-blue-50' : 'border-line bg-white',
                     !revealed && 'cursor-pointer hover:bg-blue-50',
                   )}>
-                    <input className="mt-1 h-4 w-4 shrink-0 accent-brand" type="radio" name="guest-answer" checked={choice === i} onChange={() => setChoice(i)} />
-                    <span>{option}</span>
+                    <input className="mt-1 h-4 w-4 shrink-0 accent-brand max-md:scroll-mt-24 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]" type="radio" name="guest-answer" checked={choice === i} onChange={() => setChoice(i)} />
+                    <span className="max-md:min-w-0 max-md:wrap-anywhere">{option}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
-            <div role="status" aria-live="polite" aria-atomic="true">
+            <div role="status" aria-live="polite" aria-atomic="true" className="max-md:pb-3">
               {revealed ? (
-                <div className="mt-5 rounded-lg border border-line bg-slate-50 p-4 text-slate-800">
+                <div ref={feedbackRef} tabIndex={-1} className="mt-3 rounded-lg border border-line bg-slate-50 p-3 text-slate-800 max-md:scroll-mt-20 max-md:wrap-anywhere md:mt-5 md:p-4">
                   <p className={cn('font-black', choice === question.correctIndex ? 'text-emerald-800' : 'text-red-800')}>
                     {choice === question.correctIndex ? '¡Correcto!' : 'Respuesta incorrecta'}
                   </p>
@@ -166,13 +170,13 @@ function GuestRound({ category }) {
                 </div>
               ) : null}
             </div>
-            <div className="mt-5">
+            <div className="max-md:sticky max-md:bottom-0 max-md:z-20 max-md:-mx-4 max-md:mt-auto max-md:border-t max-md:border-line max-md:bg-white max-md:px-4 max-md:pt-3 max-md:pb-[max(0.875rem,env(safe-area-inset-bottom))] md:mt-5">
               {revealed ? (
-                <Button className="w-full sm:w-auto" onClick={advance}>
+                <Button className="w-full md:w-auto" onClick={advance}>
                   {index + 1 === questions.length ? 'Ver mi resultado' : 'Siguiente pregunta'}
                 </Button>
               ) : (
-                <Button className="w-full sm:w-auto" type="submit" disabled={choice === null}>Confirmar respuesta</Button>
+                <Button className="w-full md:w-auto" type="submit" disabled={choice === null}>Confirmar respuesta</Button>
               )}
             </div>
           </form>
