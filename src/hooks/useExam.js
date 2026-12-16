@@ -43,7 +43,9 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
   const practiceQuestionCount = adaptivePractice ? ADAPTIVE_PRACTICE_QUESTIONS : QUICK_PRACTICE_QUESTIONS;
   const startedAtRef = useRef(Date.now());
   const [questions, setQuestions] = useState([]);
-  const [sessionId, setSessionId] = useState(null);
+  const [session, setSession] = useState(null);
+  const sessionId = session?.sessionId;
+  const editableExam = session?.editableExam ?? false;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [marked, setMarked] = useState([]);
@@ -87,13 +89,14 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
     setFeedbackByQuestion({});
     setSavingAnswer(false);
     setCurrentIndex(0);
-    setSessionId(null);
+    setSession(null);
     setTimeRemaining(timedSession ? OFFICIAL_EXAM_RULES.durationSeconds : null);
     startedAtRef.current = Date.now();
 
     const { userId, categoryId } = scope;
-    const mobile = isMobilePractice();
-    const draft = mobile ? loadPracticeDraft(scope) : null;
+    const draft = loadPracticeDraft(scope);
+    // Un cambio de tamaño no debe cambiar las reglas ni revelar respuestas.
+    const editable = mode === 'exam' && (draft ? draft.editableExam === true : !isMobilePractice());
     activeRef.current = null;
     unconfirmedRef.current = false;
     setCanResume(Boolean(draft));
@@ -136,17 +139,15 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
       const nextQuestions = restored ? restored.questions : normalized;
       const duration = response.tiempoRestante ?? response.durationSeconds ?? OFFICIAL_EXAM_RULES.durationSeconds;
       const expiresAt = timedSession ? draft?.expiresAt ?? Date.now() + duration * 1000 : null;
-      if (mobile) {
-        startedAtRef.current = draft?.startedAt ?? startedAtRef.current;
-        activeRef.current = {
-          ...scope, sessionId: nextSessionId, startedAt: startedAtRef.current, expiresAt,
-          order: questionOrder(nextQuestions),
-        };
-      }
-      setSessionId(nextSessionId);
+      startedAtRef.current = draft?.startedAt ?? startedAtRef.current;
+      activeRef.current = {
+        ...scope, sessionId: nextSessionId, startedAt: startedAtRef.current, expiresAt,
+        order: questionOrder(nextQuestions), editableExam: editable,
+      };
+      setSession(activeRef.current);
       setQuestions(nextQuestions);
       if (timedSession) {
-        const remaining = mobile ? secondsLeft(expiresAt) : duration;
+        const remaining = secondsLeft(expiresAt);
         setTimeRemaining(remaining);
         setExpiredOnResume(Boolean(draft) && remaining === 0);
       }
@@ -198,30 +199,26 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
     const draft = activeRef.current;
     if (!sessionId || draft?.sessionId !== sessionId || loading) return;
     setCanResume(savePracticeDraft({
-      ...draft, index: currentIndex, marked, pendingAnswers, answered: Object.keys(answers).length,
+      ...draft, index: currentIndex, marked, answered: Object.keys(answers).length,
+      pendingAnswers: draft.editableExam ? answers : pendingAnswers,
     }));
   }, [sessionId, currentIndex, marked, pendingAnswers, answers, loading]);
 
   useEffect(() => {
-    if (!timedSession || !questions.length) return undefined;
-    const deadline = activeRef.current?.expiresAt;
-    const update = () => {
-      if (deadline) setTimeRemaining(secondsLeft(deadline));
-      else setTimeRemaining((currentTime) => Math.max((currentTime ?? 0) - 1, 0));
-    };
+    const deadline = session?.expiresAt;
+    if (!deadline || !questions.length) return undefined;
+    const update = () => setTimeRemaining(secondsLeft(deadline));
     const intervalId = window.setInterval(update, 1000);
-    if (deadline) {
-      document.addEventListener('visibilitychange', update);
-      window.addEventListener('pageshow', update);
-      window.addEventListener('focus', update);
-    }
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('pageshow', update);
+    window.addEventListener('focus', update);
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', update);
       window.removeEventListener('pageshow', update);
       window.removeEventListener('focus', update);
     };
-  }, [questions.length, timedSession, sessionId]);
+  }, [questions.length, session]);
 
   const clearSaveError = useCallback(() => setSaveError(''), []);
 
@@ -229,7 +226,11 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
 
   const selectAnswer = useCallback(async (questionId, optionId) => {
     const draft = activeRef.current;
-    if (!sessionId || (draft?.expiresAt && secondsLeft(draft.expiresAt) === 0)) return null;
+    if (!sessionId || draft?.sessionId !== sessionId || (draft.expiresAt && secondsLeft(draft.expiresAt) === 0)) return null;
+    if (draft.editableExam) {
+      setAnswers((current) => ({ ...current, [questionId]: optionId }));
+      return null;
+    }
 
     setFeedbackByQuestion((currentFeedback) => {
       const nextFeedback = { ...currentFeedback };
@@ -240,20 +241,20 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
     setSavingAnswer(true);
     try {
       const feedback = await api.savePracticeAnswer(sessionId, questionId, optionId);
-      if (draft && activeRef.current !== draft) return null;
+      if (activeRef.current !== draft) return null;
       setAnswers((currentAnswers) => ({ ...currentAnswers, [questionId]: optionId }));
       setFeedbackByQuestion((current) => ({ ...current, [questionId]: feedback }));
       setSaveError('');
       return feedback;
     } catch {
-      if (draft && activeRef.current !== draft) return null;
-      if (draft) unconfirmedRef.current = true;
+      if (activeRef.current !== draft) return null;
+      unconfirmedRef.current = true;
       setSaveError(timedSession
         ? 'No pudimos guardar ni revisar esta respuesta. Revisa tu conexión y vuelve a intentarlo.'
         : 'No pudimos guardar esta respuesta todavía. Puedes continuar con la práctica.');
       return null;
     } finally {
-      setSavingAnswer(false);
+      if (activeRef.current === draft) setSavingAnswer(false);
     }
   }, [sessionId, timedSession]);
 
@@ -283,7 +284,8 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
   }, [answers, marked.length, questions.length]);
 
   const finishExam = useCallback(async () => {
-    if (!sessionId) throw new Error('No hay una sesión activa.');
+    const draft = activeRef.current;
+    if (!sessionId || draft?.sessionId !== sessionId) throw new Error('No hay una sesión activa.');
 
     const respuestasDetalle = questions.map((question, index) => {
       const rawSelectedOptionId = answers[question.id];
@@ -314,12 +316,13 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
       };
     });
 
-    const draft = activeRef.current;
     const checkDelivery = async () => {
       const state = await api.getPracticeState(sessionId, { resume: true });
       if (activeRef.current !== draft) throw new Error('La práctica ya no está activa.');
       const id = completedAttempt(state, draft);
       if (!id) {
+        // En examen editable el servidor no recibe opciones hasta la entrega.
+        if (draft.editableExam) return null;
         // Una confirmación puede haberse guardado aunque se haya perdido la respuesta.
         const saved = restorePractice(draft, questions, state.respuestasGuardadas);
         for (const detail of respuestasDetalle) {
@@ -331,7 +334,7 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
       discardPractice();
       return { id };
     };
-    if (draft && unconfirmedRef.current) {
+    if (unconfirmedRef.current) {
       const delivered = await checkDelivery();
       if (delivered) return delivered;
     }
@@ -347,11 +350,9 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
         })),
       );
     } catch (requestError) {
-      if (draft) {
-        unconfirmedRef.current = true;
-        const delivered = await checkDelivery();
-        if (delivered) return delivered;
-      }
+      unconfirmedRef.current = true;
+      const delivered = await checkDelivery();
+      if (delivered) return delivered;
       throw requestError;
     }
     const backendResult = response.resultado ?? response;
@@ -362,22 +363,18 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
       respuestasDetalle: backendResult.respuestasDetalle ?? respuestasDetalle,
       tiempoUsado: elapsedLabel(startedAtRef.current),
     });
-    if (draft) {
-      if (activeRef.current !== draft) return result;
-      if (!Number.isSafeInteger(result.id) || result.id <= 0 || backendResult.practiceSessionId !== sessionId) {
-        unconfirmedRef.current = true;
-        return checkDelivery();
-      }
-      rememberReviewMedia(draft.userId, result.id, questions);
-      discardPractice();
+    if (activeRef.current !== draft) return null;
+    if (!Number.isSafeInteger(result.id) || result.id <= 0 || backendResult.practiceSessionId !== sessionId) {
+      unconfirmedRef.current = true;
+      return checkDelivery();
     }
+    rememberReviewMedia(draft.userId, result.id, questions);
+    discardPractice();
     try {
-      const key = draft ? 'simulamanejo:results:' + draft.userId : 'simulamanejo:results';
+      const key = 'simulamanejo:results:' + draft.userId;
       const storedResults = JSON.parse(window.localStorage.getItem(key) ?? '[]');
       const results = [result, ...storedResults];
-      const cached = draft
-        ? JSON.stringify(results.slice(0, 5), (field, value) => field === 'imagenBase64' ? undefined : value)
-        : JSON.stringify(results);
+      const cached = JSON.stringify(results.slice(0, 5), (field, value) => field === 'imagenBase64' ? undefined : value);
       window.localStorage.setItem(key, cached);
     } catch {
       // The server already recorded the result.
@@ -387,6 +384,7 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
 
   return {
     mobilePractice,
+    editableExam,
     canResume,
     resumed,
     discardPractice,

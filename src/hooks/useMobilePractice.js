@@ -18,10 +18,9 @@ export function useMobilePractice() {
 }
 
 export function usePracticeResume(userId) {
-  const mobile = useMobilePractice();
   const [, refresh] = useState(0);
   useEffect(() => {
-    if (!mobile || !userId) return undefined;
+    if (!userId) return undefined;
     const update = () => refresh((version) => version + 1);
     window.addEventListener(PRACTICE_CHANGE, update);
     window.addEventListener('storage', update);
@@ -29,6 +28,6 @@ export function usePracticeResume(userId) {
       window.removeEventListener(PRACTICE_CHANGE, update);
       window.removeEventListener('storage', update);
     };
-  }, [mobile, userId]);
-  return mobile ? latestPractice(userId) : null;
+  }, [userId]);
+  return latestPractice(userId);
 }

@@ -1,4 +1,4 @@
-import { BarChart3, BrainCircuit, ChevronDown, CircleUserRound, Clock3, CreditCard, FileDown, FileText, HelpCircle, Home, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import { BarChart3, BookOpen, BrainCircuit, ChevronDown, CircleUserRound, Clock3, CreditCard, FileDown, FileText, Home, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -12,7 +12,7 @@ function isActivePath(pathname, search, item) {
   if (item.id === 'home') return pathname === '/dashboard';
   if (item.id === 'training') return pathname.startsWith('/simulacro') && new URLSearchParams(search).get('mode') !== 'exam';
   if (item.id === 'simulator') return pathname.startsWith('/simulacro') && new URLSearchParams(search).get('mode') === 'exam';
-  if (item.id === 'learn') return pathname.startsWith('/materiales');
+  if (item.id === 'learn') return pathname === '/materiales' || (pathname === '/clases' && item.to === '/clases');
   if (item.id === 'progress') return pathname.startsWith('/resultados');
   return false;
 }
@@ -26,12 +26,14 @@ export default function Topbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const category = user?.categoryConfirmed ? user?.category : null;
   const adminUser = isAdminUser(user);
-  const chooseCategory = (mode) => mobile ? `/dashboard?chooseCategory=1&practice=${mode}` : '/dashboard?chooseCategory=1';
+  const chooseCategory = (mode) => `/dashboard?chooseCategory=1&practice=${mode}`;
   const navItems = [
-    { id: 'home', label: 'Inicio', icon: Home, to: '/dashboard' },
-    { id: 'training', label: 'Entrenar', icon: BrainCircuit, to: category ? `/simulacro/${category}?mode=adaptive&strategy=adaptive` : chooseCategory('adaptive') },
+    { id: 'home', label: mobile ? 'Inicio' : 'Panel de práctica', icon: Home, to: '/dashboard' },
+    ...(mobile ? [{ id: 'training', label: 'Entrenar', icon: BrainCircuit, to: category ? `/simulacro/${category}?mode=adaptive&strategy=adaptive` : chooseCategory('adaptive') }] : []),
     { id: 'simulator', label: 'Simulacro', icon: Clock3, to: category ? `/simulacro/${category}?mode=exam` : chooseCategory('exam') },
-    { id: 'learn', label: 'PDF MTC', mobileLabel: 'PDF', icon: FileDown, to: '/materiales' },
+    mobile
+      ? { id: 'learn', label: 'PDF MTC', mobileLabel: 'PDF', icon: FileDown, to: '/materiales' }
+      : { id: 'learn', label: 'Estudiar', icon: BookOpen, to: '/clases' },
     { id: 'progress', label: 'Mi avance', icon: BarChart3, to: '/resultados' },
   ];
 
@@ -64,9 +66,9 @@ export default function Topbar() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-line bg-white">
-        <div className={cn('mx-auto flex min-h-[72px] max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:px-8', mobile && 'landscape:min-h-14')}>
+        <div className={cn('mx-auto flex min-h-[72px] max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:gap-2 lg:px-4 xl:gap-4 xl:px-8', mobile && 'landscape:min-h-14')}>
           <BrandLogo compact to="/" className="md:hidden" />
-          <BrandLogo to="/" className="hidden md:inline-flex" />
+          <BrandLogo to="/" className="hidden shrink-0 whitespace-nowrap md:inline-flex" />
 
           <nav aria-label="Navegación principal" className="mx-auto hidden h-[72px] items-stretch gap-1 lg:flex">
             {navItems.map((item) => {
@@ -76,7 +78,7 @@ export default function Topbar() {
                   key={item.id}
                   to={item.to}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-w-28 items-center justify-center gap-2 border-b-4 px-4 font-bold transition ${
+                  className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap border-b-4 px-2 text-sm font-bold transition xl:min-w-28 xl:gap-2 xl:px-4 xl:text-base ${
                     active ? 'border-brand text-brand' : 'border-transparent text-slate-600 hover:border-blue-200 hover:text-brand'
                   }`}
                 >
@@ -88,19 +90,16 @@ export default function Topbar() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <Link
-              to="/clases"
-              aria-label={mobile ? 'Clases' : 'Ayuda'}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 font-bold text-ink hover:border-brand hover:bg-blue-50"
-            >
-              {mobile ? <FileText className="h-5 w-5 text-brand" /> : <HelpCircle className="h-5 w-5 text-brand" />}
-              {mobile ? 'Clases' : <span className="hidden sm:inline">Ayuda</span>}
-            </Link>
+            {mobile && (
+              <Link to="/clases" aria-label="Clases" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 font-bold text-ink hover:border-brand hover:bg-blue-50">
+                <FileText className="h-5 w-5 text-brand" />Clases
+              </Link>
+            )}
 
             <div ref={userMenuRef} className="relative">
               <button
                 type="button"
-                aria-label={`Abrir menú de ${user?.name ?? 'Estudiante'}`}
+                aria-label={`Abrir menú de ${mobile ? user?.name ?? 'Estudiante' : 'Cuenta'}`}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-slate-50"
                 onClick={() => setUserMenuOpen((open) => !open)}
                 aria-haspopup="menu"
@@ -109,7 +108,7 @@ export default function Topbar() {
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-traffic-yellow text-ink">
                   <CircleUserRound className="h-7 w-7" />
                 </span>
-                <span className="hidden max-w-48 truncate text-left font-bold xl:block">{user?.name ?? 'Estudiante'}</span>
+                {!mobile && <span className="font-bold">Cuenta</span>}
                 <ChevronDown className="hidden h-4 w-4 sm:block" />
               </button>
 
@@ -127,10 +126,10 @@ export default function Topbar() {
                     <CreditCard className="h-5 w-5" />
                     Mi suscripción
                   </Link> : null}
-                  <Link to="/materiales" role="menuitem" className="flex min-h-12 items-center gap-3 px-4 font-bold text-slate-700 hover:bg-blue-50 hover:text-brand">
+                  {mobile && <Link to="/materiales" role="menuitem" className="flex min-h-12 items-center gap-3 px-4 font-bold text-slate-700 hover:bg-blue-50 hover:text-brand">
                     <FileDown className="h-5 w-5" />
                     PDF oficiales
-                  </Link>
+                  </Link>}
                   {adminUser ? (
                     <>
                       <Link to="/admin" role="menuitem" className="flex min-h-12 items-center gap-3 px-4 font-bold text-slate-700 hover:bg-blue-50 hover:text-brand">
@@ -154,7 +153,7 @@ export default function Topbar() {
         </div>
       </header>
 
-      <nav aria-label="Navegación móvil" className={cn('fixed inset-x-0 bottom-0 z-40 grid h-[72px] grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden', mobile && 'z-30 grid-cols-[.8fr_1fr_1.25fr_.75fr_1.2fr] landscape:h-[60px]')}>
+      <nav aria-label="Navegación móvil" className={cn('fixed inset-x-0 bottom-0 z-40 grid h-[72px] grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden', mobile ? 'z-30 grid-cols-[.8fr_1fr_1.25fr_.75fr_1.2fr] landscape:h-[60px]' : 'grid-cols-4')}>
         {navItems.map((item) => {
           const active = isActivePath(pathname, search, item);
           return (

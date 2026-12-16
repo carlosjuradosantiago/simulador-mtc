@@ -1,10 +1,10 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 export default function PracticeDialog({ title, onClose, children }) {
   const dialogRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     const overflow = document.body.style.overflow;
     dialog.showModal();

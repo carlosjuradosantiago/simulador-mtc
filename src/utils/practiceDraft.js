@@ -15,6 +15,8 @@ export function questionOrder(questions) {
 function validDraft(draft, key) {
   return draft && validId(draft.userId) && validId(draft.categoryId) && validId(draft.sessionId)
     && keyFor(draft) === key && Object.hasOwn(modes, draft.mode)
+    && (draft.editableExam == null || typeof draft.editableExam === 'boolean')
+    && (!draft.editableExam || draft.mode === 'exam')
     && (draft.mode === 'adaptive' ? draft.strategy === 'adaptive' : ['random', 'weak'].includes(draft.strategy))
     && validId(draft.startedAt) && validId(draft.updatedAt)
     && (draft.mode === 'quick' ? draft.expiresAt === null : validId(draft.expiresAt))
@@ -142,10 +144,13 @@ export function restorePractice(draft, questions, savedAnswers) {
       answers[id] = saved.idOpcionSeleccionada;
       feedback[id] = saved;
     } else if (optionIds.includes(draft.pendingAnswers?.[id])) {
-      pendingAnswers[id] = draft.pendingAnswers[id];
+      if (draft.editableExam) answers[id] = draft.pendingAnswers[id];
+      else pendingAnswers[id] = draft.pendingAnswers[id];
     }
     return { ...question, opciones };
   });
-  if (Object.keys(answers).length !== savedAnswers.length) mismatch();
+  if (draft.editableExam) {
+    if (savedAnswers.length || Object.keys(answers).length !== draft.answered) mismatch();
+  } else if (Object.keys(answers).length !== savedAnswers.length) mismatch();
   return { questions: ordered, answers, feedback, pendingAnswers };
 }

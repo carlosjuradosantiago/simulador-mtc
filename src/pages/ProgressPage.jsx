@@ -79,8 +79,8 @@ export default function ProgressPage() {
   };
 
   useEffect(() => {
-    if (mobile && !loading && hash === '#historial') showHistory();
-  }, [mobile, loading, hash]);
+    if (!loading && hash === '#historial') showHistory();
+  }, [loading, hash]);
 
   const categoryId = user?.categoryConfirmed && user?.category
     ? resolveCategoryId(user.category)
@@ -90,7 +90,7 @@ export default function ProgressPage() {
     : null;
   const simulatorTo = categoryId
     ? `/simulacro/${categoryId}?mode=exam`
-    : '/dashboard?chooseCategory=1';
+    : mobile ? '/dashboard?chooseCategory=1' : '/dashboard?chooseCategory=1&practice=exam';
   const adaptiveTo = categoryId
     ? `/simulacro/${categoryId}?mode=adaptive&strategy=adaptive`
     : '/dashboard?chooseCategory=1';
@@ -154,8 +154,8 @@ export default function ProgressPage() {
         : `Te faltan ${PASSING_PERCENTAGE - average} puntos para la meta`;
 
   return (
-    <main className={mobile ? 'px-4 py-4' : 'mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12'}>
-      <header className={mobile ? 'grid gap-3 border-b border-line pb-4' : 'flex flex-col gap-5 border-b border-line pb-7 md:flex-row md:items-end md:justify-between'}>
+    <div className={mobile ? 'px-4 py-4' : 'mx-auto w-full max-w-6xl px-6 py-6'}>
+      <header className={mobile ? 'grid gap-3 border-b border-line pb-4' : 'flex flex-col gap-4 border-b border-line pb-4 md:flex-row md:items-end md:justify-between'}>
         <div className="max-w-3xl">
           <p className="font-bold text-brand">Mi avance</p>
           <h1 className={mobile ? 'mt-1 font-display text-2xl font-black text-ink' : 'mt-1 font-display text-3xl font-black text-ink sm:text-4xl'}>
@@ -166,14 +166,14 @@ export default function ProgressPage() {
           </p>
         </div>
         <div className={mobile ? 'grid gap-2 sm:grid-cols-2 [&>*]:min-h-12 [&>*]:px-2 [&>*]:text-center [&>*]:text-base' : 'flex flex-col gap-2 sm:flex-row'}>
-          {mobile && history.length > 0 ? (
+          {history.length > 0 ? (
             <Button variant="secondary" onClick={showHistory}><TrendingUp className="h-5 w-5" />Ver historial</Button>
           ) : null}
-          <Button as={Link} to={simulatorTo} size="lg">
+          {(mobile || !category) && <Button as={Link} to={simulatorTo} size="lg">
             <CircleGauge className="h-6 w-6" />
             {category ? `Iniciar simulacro ${category.title}` : 'Elegir mi licencia'}
-          </Button>
-          {category ? (
+          </Button>}
+          {mobile && category ? (
             <Button as={Link} to={adaptiveTo} variant="secondary" size="lg">
               <BrainCircuit className="h-6 w-6" />
               Entrenamiento inteligente
@@ -200,9 +200,9 @@ export default function ProgressPage() {
             <p role="alert" className="mt-6 border-l-4 border-danger bg-red-50 px-4 py-3 font-bold text-danger">{loadError}</p>
           ) : null}
 
-          <section className="mt-7 overflow-hidden rounded-lg border-2 border-brand bg-white" aria-labelledby="readiness-title">
+          <section className={mobile ? 'mt-7 overflow-hidden rounded-lg border-2 border-brand bg-white' : 'mt-4 overflow-hidden rounded-lg border border-line bg-white'} aria-labelledby="readiness-title">
             <div className="grid md:grid-cols-[minmax(0,1fr)_260px]">
-              <div className="p-5 sm:p-7">
+              <div className={mobile ? 'p-5 sm:p-7' : 'p-5'}>
                 <p className="flex items-center gap-2 text-sm font-black uppercase text-brand">
                   <TrendingUp className="h-5 w-5" />
                   Preparación para el simulacro
@@ -225,7 +225,7 @@ export default function ProgressPage() {
                   <span>{hasAttempts ? `${average}% actual` : 'Sin resultados todavía'}</span>
                   <span>Meta: {PASSING_PERCENTAGE}%</span>
                 </div>
-                {categoryId ? (
+                {mobile && categoryId ? (
                   <div className="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-2">
                     <p className="flex items-center gap-3 text-sm text-slate-700">
                       <CheckCircle2 className={`h-5 w-5 shrink-0 ${questionGoal > 0 && questionsSeen >= questionGoal ? 'text-success' : 'text-brand'}`} />
@@ -258,14 +258,15 @@ export default function ProgressPage() {
             </div>
           </section>
 
-          <section className="mt-6 grid divide-y divide-line border-y border-line sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4" aria-label="Resumen de avance">
+          <section className={mobile ? 'mt-6 grid divide-y divide-line border-y border-line sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4' : 'mt-4 grid grid-cols-4 divide-x divide-line border-y border-line'} aria-label="Resumen de avance">
             <Metric label="Simulacros" value={totalAttempts} detail="Completados con 40 preguntas" />
             <Metric label="Aprobados" value={approved} detail="Con 35 o más respuestas correctas" />
             <Metric label="Banco recorrido" value={questionGoal ? `${questionsSeen}/${questionGoal}` : questionsSeen} detail="Preguntas distintas que ya viste" />
             <Metric label="Racha aprobada" value={`${passedStreak}/3`} detail="Simulacros aprobados consecutivos" />
           </section>
 
-          <div className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
+          <div className={mobile ? 'contents' : 'mt-6 grid items-start gap-8 lg:grid-cols-2'}>
+          <div className={mobile ? 'mt-9 grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]' : 'grid min-w-0 gap-6'}>
             <section aria-labelledby="evolution-title">
               <div className="flex items-end justify-between gap-4">
                 <div>
@@ -327,7 +328,7 @@ export default function ProgressPage() {
                   <p className="mt-2 text-sm leading-6 text-slate-600">Completa un simulacro para analizar tus respuestas por tema.</p>
                 </div>
               )}
-              {categoryId ? (
+              {mobile && categoryId ? (
                 <Button as={Link} to={adaptiveTo} variant="secondary" className="mt-4 w-full">
                   <BrainCircuit className="h-5 w-5" />
                   Entrenamiento inteligente
@@ -336,7 +337,7 @@ export default function ProgressPage() {
             </section>
           </div>
 
-          <section className="mt-10" aria-labelledby="history-title">
+          <section className={mobile ? 'mt-10' : 'order-first'} aria-labelledby="history-title">
             <div className="flex items-end justify-between gap-4 border-b border-line pb-3">
               <div>
                 <h2 id="history-title" ref={historyTitle} tabIndex={-1} className="scroll-mt-24 font-display text-2xl font-black text-ink">Últimos simulacros</h2>
@@ -368,15 +369,16 @@ export default function ProgressPage() {
             ) : (
               <div className="py-8 text-center">
                 <p className="font-bold text-slate-600">Todavía no tienes simulacros terminados.</p>
-                <Button as={Link} to={simulatorTo} className="mt-4">
+                {(mobile || categoryId) && <Button as={Link} to={simulatorTo} className="mt-4">
                   <CircleGauge className="h-5 w-5" />
                   {categoryId ? 'Iniciar mi primer simulacro' : 'Elegir mi licencia'}
-                </Button>
+                </Button>}
               </div>
             )}
           </section>
+          </div>
         </>
       )}
-    </main>
+    </div>
   );
 }

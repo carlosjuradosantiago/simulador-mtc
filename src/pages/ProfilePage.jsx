@@ -34,13 +34,13 @@ export default function ProfilePage() {
     if (!FULL_EXAM_IS_FREE) {
       Promise.all([
         api.getActiveMembership().catch(() => null),
-        api.getPaymentHistory().catch(() => []),
+        mobile ? api.getPaymentHistory().catch(() => []) : [],
       ]).then(([activeMembership, paymentHistory]) => {
         setMembership(activeMembership);
         setPayments(paymentHistory || []);
       });
     }
-  }, [user?.stats?.studyTime]);
+  }, [user?.stats?.studyTime, mobile]);
 
   const openReceipt = async (receiptId) => {
     setReceiptLoading(receiptId);
@@ -57,7 +57,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className={mobile ? 'grid gap-4 p-4' : 'grid gap-6'}>
+    <div className={mobile ? 'grid gap-4 p-4' : 'mx-auto grid max-w-5xl gap-6 px-6 py-8'}>
       <div>
         <h1 className="text-3xl font-black">Perfil</h1>
         <p className="mt-2 text-slate-600">Datos de tu cuenta y estadísticas generales.</p>
@@ -65,7 +65,7 @@ export default function ProfilePage() {
       <Card className="p-6 max-md:min-w-0 max-md:p-4">
         <div className="flex flex-wrap items-center gap-6 max-md:gap-3">
           <span className="grid h-24 w-24 place-items-center rounded-full bg-blue-100 text-3xl font-black text-brand max-md:hidden">{user?.avatar ?? 'CM'}</span>
-          <div className={mobile ? 'min-w-0 flex-1 wrap-anywhere' : 'flex-1'}>
+          <div className="min-w-0 flex-1 wrap-anywhere">
             <h2 className="text-3xl font-black max-md:text-2xl">{user?.name}</h2>
             <div className="mt-3 grid gap-2 text-sm text-slate-600">
               <span className="inline-flex items-center gap-2"><Mail className="h-4 w-4 text-brand max-md:shrink-0" /> {user?.email}</span>
@@ -78,6 +78,9 @@ export default function ProfilePage() {
               <span className="inline-flex items-center gap-2"><Calendar className="h-4 w-4 text-brand" /> {FULL_EXAM_IS_FREE ? 'Acceso al simulador' : `Plan ${membership?.planName ?? 'Sin membresía activa'}`}</span>
             </div>
           </div>
+          {!mobile && !FULL_EXAM_IS_FREE && <Link to="/mi-suscripcion" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 font-bold text-brand hover:bg-blue-50">
+            <FileText className="h-5 w-5" />Suscripción y comprobantes
+          </Link>}
         </div>
       </Card>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -86,7 +89,7 @@ export default function ProfilePage() {
         <StatCard icon={User} label="Preguntas resueltas" value={stats?.questions ?? 0} tone="blue" />
         <StatCard icon={User} label="Tiempo de estudio" value={stats?.studyTime ?? '0h 00m'} tone="violet" />
       </section>
-      {!FULL_EXAM_IS_FREE ? (
+      {mobile && !FULL_EXAM_IS_FREE ? (
         <section aria-labelledby="payment-history-title">
           <h2 id="payment-history-title" className="text-2xl font-black text-ink">Pagos y comprobantes</h2>
           {receiptError ? <p className="mt-3 border-l-4 border-danger bg-red-50 px-4 py-3 text-sm font-bold text-danger" role="alert">{receiptError}</p> : null}

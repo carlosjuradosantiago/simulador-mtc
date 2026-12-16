@@ -135,7 +135,7 @@ export default function MySubscriptionPage() {
             <dl className={mobile ? 'mt-3 grid gap-2 text-sm sm:grid-cols-2' : 'mt-6 grid gap-5 sm:grid-cols-2'}>
               <div><dt className="text-sm font-bold text-slate-500">Acceso vigente hasta</dt><dd className="mt-1 flex items-center gap-2 font-black text-ink"><CalendarDays className="h-5 w-5 text-brand" />{formatDate(membership?.endDate || subscription.membership?.endDate)}</dd></div>
               <div><dt className="text-sm font-bold text-slate-500">Renovación</dt><dd className="mt-1 font-black text-ink">{autoRenew ? `Automática · ${formatDate(subscription.nextBillingAt)}` : 'No automática'}</dd></div>
-              <div><dt className="text-sm font-bold text-slate-500">Medio de pago</dt><dd className="mt-1 flex items-center gap-2 font-black text-ink"><CreditCard className="h-5 w-5 text-brand" />{subscription?.cardBrand ? `${subscription.cardBrand} terminada en ${subscription.cardLast4}` : mobile && autoRenew ? 'Tarjeta' : 'Pago por un mes'}</dd></div>
+              <div><dt className="text-sm font-bold text-slate-500">Medio de pago</dt><dd className="mt-1 flex items-center gap-2 font-black text-ink"><CreditCard className="h-5 w-5 text-brand" />{subscription?.cardBrand ? `${subscription.cardBrand} terminada en ${subscription.cardLast4}` : autoRenew ? 'Tarjeta' : 'Pago por un mes'}</dd></div>
               <div><dt className="text-sm font-bold text-slate-500">Estado del cobro</dt><dd className="mt-1 font-black text-ink">{subscription?.paymentStatus === 'exitoso' ? 'Confirmado por Culqi' : subscription?.paymentStatus || subscription?.status || 'Confirmado'}</dd></div>
             </dl>
           ) : <p className="mt-5 text-slate-600">Aún no registras una suscripción.</p>}
@@ -143,7 +143,7 @@ export default function MySubscriptionPage() {
 
         <aside className={mobile ? 'grid gap-2 [&>button]:mt-0 [&>a]:mt-0 [&>div]:order-last' : 'border-t border-line pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-2'}>
           <div className="flex items-start gap-3 text-sm leading-6 text-slate-600"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-success" /><p>Los cobros se procesan de forma segura mediante Culqi.</p></div>
-          {active ? <Button className="mt-5 w-full" onClick={() => navigate(mobile && !user?.categoryConfirmed ? '/dashboard?chooseCategory=1&practice=exam' : `/simulacro/${categoryId}?mode=exam`)}>Rendir simulacro</Button> : <Button as={Link} to="/planes" className="mt-5 w-full">Ver plan</Button>}
+          {active ? <Button className="mt-5 w-full" onClick={() => navigate(!user?.categoryConfirmed ? '/dashboard?chooseCategory=1&practice=exam' : `/simulacro/${categoryId}?mode=exam`)}>Rendir simulacro</Button> : <Button as={Link} to="/planes" className="mt-5 w-full">Ver plan</Button>}
           {autoRenew ? <button type="button" className="mt-3 min-h-11 w-full rounded-lg border border-line px-3 font-bold text-brand hover:bg-blue-50" onClick={() => setCancelOpen(true)}>Cancelar renovación</button> : null}
         </aside>
       </section>

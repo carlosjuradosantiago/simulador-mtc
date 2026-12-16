@@ -436,6 +436,7 @@ export default function PlansPage() {
   const hasAccess = membership?.isActive === true;
   const paymentPending = success?.pending === true && !hasAccess;
   const autoRenew = subscription?.autoRenew === true;
+  const singlePayment = !mobile && paymentChoice === 'yape' && !hasAccess;
 
   if (loading) {
     return <div className="grid min-h-[60vh] place-items-center px-6 text-center"><div><span className="mx-auto block h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-brand" /><p className="mt-4 text-lg font-bold text-slate-600">Preparando tu acceso seguro...</p></div></div>;
@@ -494,7 +495,7 @@ export default function PlansPage() {
 
         <aside className="border-t border-line pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0" aria-label="Resumen de compra">
           <p className="text-sm font-bold text-slate-500">{plan.name} mensual</p>
-          <p className="mt-1 font-display text-5xl font-black text-ink">{priceLabel(plan.price)}<span className="ml-1 text-base font-bold text-slate-500">/mes</span></p>
+          <p className="mt-1 font-display text-5xl font-black text-ink">{priceLabel(plan.price)}<span className="ml-1 text-base font-bold text-slate-500">{singlePayment ? 'por un mes' : '/mes'}</span></p>
           <p className="mt-1 text-sm font-semibold text-slate-600">Pago seguro con Culqi.</p>
 
           {!hasAccess ? <>
@@ -522,7 +523,7 @@ export default function PlansPage() {
             {paymentChoice === 'tarjeta' ? <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-5 text-slate-700">
               <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-blue-600" checked={acceptRecurring} onChange={(event) => setAcceptRecurring(event.target.checked)} />
               <span>Autorizo el cobro de {priceLabel(plan.price)} cada mes hasta que cancele la suscripcion.</span>
-            </label> : <p className="mt-4 text-sm leading-5 text-slate-600">Con Yape, tu suscripcion mensual queda activa durante un mes.</p>}
+            </label> : <p className="mt-4 text-sm leading-5 text-slate-600">{singlePayment ? 'Yape: pago único por un mes, sin renovación automática.' : 'Con Yape, tu suscripcion mensual queda activa durante un mes.'}</p>}
           </> : null}
 
           {hasAccess ? <div className="mt-5 border-l-4 border-success bg-emerald-50 px-4 py-3 text-sm text-emerald-950"><p className="font-black">Tu suscripcion esta activa</p>{membership.endDate ? <p className="mt-1">Vigente hasta {new Date(membership.endDate).toLocaleDateString('es-PE')}.</p> : null}{autoRenew ? <p className="mt-1 font-bold">Renovacion automatica activa{subscription.nextBillingAt ? ` · proximo cobro ${new Date(subscription.nextBillingAt).toLocaleDateString('es-PE')}` : ''}.</p> : null}</div> : null}
@@ -538,7 +539,7 @@ export default function PlansPage() {
 
           <Button size="lg" className="mt-5 w-full" onClick={hasAccess ? () => navigate(examPath) : paymentPending ? () => confirmPendingPayment(success.transactionId) : openCheckout} disabled={processing || cancelling}>
             {hasAccess ? <Target className="h-6 w-6" /> : <LockKeyhole className="h-5 w-5" />}
-            {processing ? 'Confirmando pago...' : paymentPending ? 'Revisar estado del pago' : hasAccess ? 'Rendir simulacro' : `Suscribirme por ${priceLabel(plan.price)}/mes`}
+            {processing ? 'Confirmando pago...' : paymentPending ? 'Revisar estado del pago' : hasAccess ? 'Rendir simulacro' : singlePayment ? `Pagar ${priceLabel(plan.price)} por un mes` : `Suscribirme por ${priceLabel(plan.price)}/mes`}
             <ArrowRight className="h-5 w-5" />
           </Button>
           {hasAccess && autoRenew ? <Button variant="secondary" className="mt-3 w-full" onClick={() => setShowCancelDialog(true)} disabled={cancelling}>Cancelar renovacion automatica</Button> : null}

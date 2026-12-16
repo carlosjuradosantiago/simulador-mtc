@@ -109,7 +109,7 @@ export default function ResultsPage() {
   const { user } = useAuth();
   const mobile = useMobilePractice();
   const reviewRef = useRef(null);
-  const resultsKey = mobile ? `simulamanejo:results:${user.id}` : 'simulamanejo:results';
+  const resultsKey = `simulamanejo:results:${user.id}`;
   const storedResult = useMemo(() => id
     ? getStoredResults(resultsKey).find((item) => String(item.id) === String(id))
     : null, [id, resultsKey]);
@@ -203,11 +203,11 @@ export default function ResultsPage() {
     <Button
       variant="secondary"
       size="lg"
-      className={mobile ? 'mt-3 min-h-12 w-full' : 'flex-1'}
+      className={mobile || learningPractice ? 'mt-3 min-h-12 w-full' : 'flex-1'}
       onClick={() => {
-        if (mobile) reviewRef.current?.focus({ preventScroll: true });
+        reviewRef.current?.focus({ preventScroll: true });
         reviewRef.current?.scrollIntoView({
-          behavior: mobile && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
           block: 'start',
         });
       }}
@@ -261,7 +261,7 @@ export default function ResultsPage() {
           <div className="h-full rounded-full bg-success" style={{ width: `${result.porcentaje}%` }} />
         </div>
         <p className="mt-2 text-right text-sm font-bold text-slate-600">{result.porcentaje}% correcto</p>
-        {mobile && result.reviewQuestions.length ? reviewButton : null}
+        {(mobile || learningPractice) && result.reviewQuestions.length ? reviewButton : null}
         {learningPractice ? (
           <p className="mt-4 border-l-4 border-brand bg-blue-50 px-4 py-3 text-left text-sm leading-6 text-slate-700">
             {adaptivePractice
@@ -275,7 +275,7 @@ export default function ResultsPage() {
         {quickPractice ? (
           <div className="w-full rounded-lg border-2 border-brand bg-blue-50 p-5 text-center sm:p-6">
             <p className="text-sm font-black uppercase text-brand">Primera meta completada</p>
-            <h2 className="mt-1 font-display text-2xl font-black text-ink">Ya terminaste tus 5 preguntas</h2>
+            <h2 className="mt-1 font-display text-2xl font-black text-ink">{result.total === 1 ? 'Ya terminaste tu pregunta' : `Ya terminaste tus ${result.total} preguntas`}</h2>
             <p className="mx-auto mt-2 max-w-xl leading-6 text-slate-600">
               El siguiente paso es entrenar tus puntos débiles con una sesión guiada.
             </p>
@@ -317,7 +317,7 @@ export default function ResultsPage() {
               <Target className="h-6 w-6" />
               Entrenamiento inteligente
             </Button>
-            {!mobile ? reviewButton : null}
+            {!mobile && result.reviewQuestions.length ? reviewButton : null}
           </>
         )}
       </div>
@@ -343,7 +343,7 @@ export default function ResultsPage() {
         </section>
       ) : null}
 
-      <section ref={reviewRef} tabIndex={mobile ? -1 : undefined} className="mx-auto mt-12 max-w-3xl scroll-mt-24 outline-none" aria-labelledby="review-title">
+      <section ref={reviewRef} tabIndex={-1} className="mx-auto mt-12 max-w-3xl scroll-mt-24 outline-none" aria-labelledby="review-title">
         <h2 id="review-title" className="font-display text-2xl font-black text-ink">Revisa tus respuestas</h2>
         <p className="mt-1 text-slate-600">
           Abre cada pregunta para ver la respuesta correcta.
@@ -351,14 +351,14 @@ export default function ResultsPage() {
         {result.reviewQuestions.length ? (
           <div className="mt-4 divide-y divide-line border-y border-line">
             {result.reviewQuestions.map((question) => {
-              const image = mobile && (getReviewQuestionMedia(user.id, result.id, question.idPregunta)
-                || (reviewMedia?.attemptKey === attemptKey && reviewMedia.images.get(Number(question.idPregunta))));
-              const explanation = mobile ? withoutRepeatedAnswer(question.explicacion, question.correcta) : question.explicacion;
+              const image = getReviewQuestionMedia(user.id, result.id, question.idPregunta)
+                || (reviewMedia?.attemptKey === attemptKey && reviewMedia.images.get(Number(question.idPregunta)));
+              const explanation = withoutRepeatedAnswer(question.explicacion, question.correcta);
               return (
                 <details
                   key={question.id}
                   className="group py-1"
-                  onToggle={mobile && !image ? (event) => { if (event.currentTarget.open) void loadReviewMedia(); } : undefined}
+                  onToggle={!image ? (event) => { if (event.currentTarget.open) void loadReviewMedia(); } : undefined}
                 >
                   <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 py-3 font-bold text-ink">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-50 text-danger">
@@ -372,7 +372,7 @@ export default function ResultsPage() {
                   <div className={cn('pb-5 pl-12 text-base leading-7 text-slate-700', mobile && 'pl-0 leading-6 [overflow-wrap:anywhere]')}>
                     {question.pregunta ? <p className="font-bold text-ink">{question.pregunta}</p> : null}
                     {image ? (
-                      <QuestionImage {...image} alt={`Imagen de la pregunta ${question.numero}`} className="my-2 min-h-0 p-1" imgClassName="max-h-40" />
+                      <QuestionImage {...image} alt={`Imagen de la pregunta ${question.numero}`} className={mobile ? 'my-2 min-h-0 p-1' : 'my-3 min-h-0 max-w-sm p-2'} imgClassName={mobile ? 'max-h-40' : 'max-h-52'} />
                     ) : null}
                     <p className="mt-2"><strong>Tu respuesta:</strong> {question.seleccionada || 'Sin responder'}</p>
                     <p className="mt-1 text-emerald-800"><strong>Respuesta correcta:</strong> {question.correcta || 'No disponible'}</p>

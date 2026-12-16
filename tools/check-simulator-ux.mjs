@@ -18,14 +18,21 @@ assert.doesNotMatch(source, /speechSynthesis|SpeechSynthesisUtterance|Escuchar p
 assert.doesNotMatch(source, /Navega y corrige tus respuestas/);
 assert.match(source, /aria-expanded=\{navigatorOpen\}/);
 assert.match(source, /id="question-navigator"/);
-assert.match(source, /absolute right-0 top-full/);
+assert.match(source, /<PracticeDialog title="Ir a una pregunta"/);
+assert.match(source, /event\.target\.closest\?\.\('button, input, textarea, select,/);
+assert.match(source, /event\.defaultPrevented[\s\S]*?\|\| dialog[\s\S]*?\|\| navigatorOpen/);
+assert.match(source, /requiresExplicitSubmit = retryFinish \|\| \(isLastQuestion && \(editableExam \|\| isRevealed\)\)/);
+assert.match(source, /requiresExplicitSubmit \|\| event.target === document.body/);
+const practiceDialog = await readFile(new URL('../src/components/practice/PracticeDialog.jsx', import.meta.url), 'utf8');
+assert.match(practiceDialog, /useLayoutEffect\(\(\) => \{[\s\S]*?dialog\.showModal\(\);[\s\S]*?dialog\.close\(\);/);
+assert.match(source, /sticky top-0[\s\S]*?\{timedSession \? mapButton[\s\S]*?\{timer\}[\s\S]*?<\/header>/);
 assert.match(source, /setNavigatorOpen\(false\)/);
 assert.match(source, /goToQuestion\(index\)/);
 assert.match(source, /grid-cols-8/);
 assert.match(source, /const isRevealed = isAnswered && Boolean\(currentFeedback\)/);
-assert.match(source, /const canContinue = isRevealed \|\| hasAnswer\(pendingAnswer\)/);
+assert.match(source, /const canContinue = editableExam \|\| isRevealed \|\| hasAnswer\(pendingAnswer\)/);
 assert.match(source, /setPendingAnswers\(\(current\) => \(\{ \.\.\.current, \[currentQuestion\.id\]: optionId \}\)\)/);
-assert.match(source, /disabled=\{isRevealed \|\| savingAnswer \|\| mobileBusy\}/);
+assert.match(source, /disabled=\{isRevealed \|\| busy\}/);
 assert.match(source, /'Confirmar respuesta'/);
 assert.doesNotMatch(source, /instantFeedbackPractice/);
 assert.match(source, /<strong>Marcaste:<\/strong>/);
@@ -34,7 +41,11 @@ assert.match(source, />Explicación<\/p>/);
 assert.match(source, /El cronómetro sigue avanzando\./);
 assert.match(source, /deadlineReached && !expiredOnResume && !savingAnswer && !finishError/);
 assert.match(source, /finishedRef\.current \|\| finishing \|\| savingAnswer/);
-assert.match(source, /mobilePractice && progress\.unanswered > 0/);
+assert.match(source, /if \(progress\.unanswered > 0\) \{\s*setDialog\('pending'\)/);
+assert.match(source, /const currentFeedback = !editableExam && currentQuestion/);
+assert.match(source, /if \(editableExam\) \{\s*void selectAnswer\(currentQuestion.id, optionId\);\s*return;/);
+assert.match(source, /'Entregar simulacro'/);
+assert.match(hookSource, /if \(draft\.editableExam\)[\s\S]*?setAnswers\([\s\S]*?return null;\s*}[\s\S]*?api\.savePracticeAnswer/);
 assert.match(source, /Volver a la primera pendiente/);
 assert.match(source, /onClick=\{handleFinish\}>Entregar de todos modos/);
 assert.match(source, /questions\.findIndex\(\(question\) => !hasAnswer\(answers\[question\.id\]\)\)/);
@@ -42,8 +53,8 @@ assert.match(source, /feedbackRef\.current\?\.focus\(\{ preventScroll: true \}\)
 assert.match(source, /questionRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
 assert.match(source, /<footer[\s\S]*?role="alert"[\s\S]*?\{actionLabel\}/);
 assert.match(source, /retryFinish\) actionLabel = 'Reintentar entrega'/);
-assert.match(source, /mobilePractice && saveError\) actionLabel = 'Reintentar respuesta'/);
-assert.match(source, /navigate\(`\/resultados\/\$\{result.id\}`, \{ replace: mobilePractice \}\)/);
+assert.match(source, /else if \(saveError\) actionLabel = 'Reintentar respuesta'/);
+assert.match(source, /navigate\(`\/resultados\/\$\{result.id\}`, \{ replace: true \}\)/);
 assert.match(source, /Salir y retomar luego/);
 assert.match(source, /Descartar práctica y salir/);
 assert.equal(withoutRepeatedAnswer('Respuesta correcta: A. Explicación completa.', 'A.'), 'Explicación completa.');
@@ -51,9 +62,11 @@ assert.equal(withoutRepeatedAnswer('Respuesta correcta: A', 'A'), '');
 assert.equal(withoutRepeatedAnswer('Respuesta correcta: Auto', 'A'), 'Respuesta correcta: Auto');
 assert.equal(withoutRepeatedAnswer('Por seguridad.', 'A'), 'Por seguridad.');
 assert.match(resultsSource, /getReviewQuestionMedia\(user.id, result.id, question.idPregunta\)/);
-assert.match(resultsSource, /onToggle=\{mobile && !image/);
+assert.match(resultsSource, /onToggle=\{!image/);
 assert.match(resultsSource, /api\.getAttemptDetail\(result.id, \{ reviewMedia: true \}\)/);
 assert.match(resultsSource, /<QuestionImage/);
+assert.match(resultsSource, /const image = getReviewQuestionMedia/);
+assert.doesNotMatch(resultsSource, /'simulamanejo:results'/);
 const userHandler = await readFile(new URL('../supabase/functions/api/handlers/user.ts', import.meta.url), 'utf8');
 assert.match(userHandler, /\.eq\('id_usuario', user.userId\)\.single\(\);[\s\S]*?searchParams.get\('reviewMedia'\) === '1'[\s\S]*?attachReviewMedia\(supabase, respuestasDetalle\)/);
 assert.match(userHandler, /answer.sinResponder \|\| answer.esCorrecta === false/);
@@ -63,7 +76,7 @@ assert.match(hookSource, /api\.savePracticeAnswer\(sessionId, questionId, option
 assert.ok(
   hookSource.indexOf('setAnswers((currentAnswers)')
     > hookSource.indexOf('await api.savePracticeAnswer(sessionId, questionId, optionId)'),
-  'The answer must count only after the API confirms it.',
+  'Practices with immediate feedback only count a confirmed answer.',
 );
 assert.match(startPanelSource, /showQuickFirst = !hasPracticeHistory/);
 assert.match(startPanelSource, /effectivePracticeMode = showQuickFirst \? 'random' : practiceMode/);

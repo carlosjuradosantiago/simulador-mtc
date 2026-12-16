@@ -167,7 +167,7 @@ function MiniPractice({ lesson, selected, onSelect }) {
   );
 }
 
-function LessonContent({ course, lesson, lessonIndex, selectedAnswer, onAnswer, onComplete, saving, titleRef }) {
+function LessonContent({ mobile, course, lesson, lessonIndex, selectedAnswer, onAnswer, onComplete, saving, titleRef }) {
   const accent = accentStyles[course.accent] ?? accentStyles.blue;
 
   return (
@@ -183,9 +183,9 @@ function LessonContent({ course, lesson, lessonIndex, selectedAnswer, onAnswer, 
           </div>
           <div className="grid gap-2 sm:justify-items-end">
             <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600"><Clock className="h-3.5 w-3.5" /> {lesson.duracionMinutos} min</span>
-            <Button size="sm" className="max-md:min-h-11" onClick={onComplete} disabled={saving}>
+            {mobile && <Button size="sm" className="max-md:min-h-11" onClick={onComplete} disabled={saving}>
               <CheckCircle2 className="h-4 w-4" /> {saving ? 'Guardando...' : 'Completar'}
-            </Button>
+            </Button>}
           </div>
         </div>
       </div>
@@ -248,7 +248,6 @@ export default function ClassesPage() {
   const lessonList = useRef(null);
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedClassId, setSelectedClassId] = useState(null);
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
   const [quizAnswers, setQuizAnswers] = useState({});
   const [saving, setSaving] = useState(false);
@@ -262,7 +261,7 @@ export default function ClassesPage() {
   }, []);
 
   const enrichedClasses = useMemo(() => (classes.length ? classes : fallbackClasses).map(enrichCourse), [classes]);
-  const selectedCourse = enrichedClasses.find((course) => course.id === (state?.courseId ?? selectedClassId)) ?? null;
+  const selectedCourse = enrichedClasses.find((course) => course.id === state?.courseId) ?? null;
   const activeLesson = selectedCourse?.lecciones?.[activeLessonIndex] ?? null;
   const answerKey = selectedCourse && activeLesson ? `${selectedCourse.slug}:${activeLessonIndex}` : '';
 
@@ -272,13 +271,12 @@ export default function ClassesPage() {
   };
 
   useEffect(() => {
-    if (mobile && selectedCourse) focusLesson();
+    if (selectedCourse) focusLesson();
   }, [mobile, selectedCourse?.id, activeLessonIndex]);
 
   const openCourse = (course) => {
     const nextIndex = Math.min(course.leccionesCompletadas ?? 0, Math.max((course.lecciones?.length ?? 1) - 1, 0));
-    if (mobile) navigate('/clases', { state: { ...state, courseId: course.id } });
-    else setSelectedClassId(course.id);
+    navigate('/clases', { state: { ...state, courseId: course.id } });
     setActiveLessonIndex(nextIndex);
     setNotice('');
   };
@@ -320,11 +318,11 @@ export default function ClassesPage() {
     const completedLessons = selectedCourse.leccionesCompletadas ?? 0;
 
     return (
-      <div className={mobile ? 'grid gap-3 px-4 pb-5 pt-2' : 'grid gap-5'}>
+      <div className={mobile ? 'grid gap-3 px-4 pb-5 pt-2' : 'mx-auto grid max-w-7xl gap-5 px-6 py-5'}>
         <div className={mobile ? 'grid gap-2' : 'flex flex-wrap items-start justify-between gap-4'}>
           <div>
             <div className={mobile ? 'flex flex-wrap items-center justify-between gap-1' : 'contents'}>
-              <Button variant="ghost" className={mobile ? 'px-0 text-sm' : '-ml-3 mb-2'} onClick={() => state?.courseId ? navigate(-1) : setSelectedClassId(null)}><ArrowLeft className="h-4 w-4" /> Volver a clases</Button>
+              <Button variant="ghost" className={mobile ? 'px-0 text-sm' : '-ml-3 mb-2'} onClick={() => navigate(-1)}><ArrowLeft className="h-4 w-4" /> Volver a clases</Button>
               {mobile ? <button type="button" className="min-h-11 text-sm font-bold text-brand underline" onClick={() => {
                 lessonList.current?.focus({ preventScroll: true });
                 lessonList.current?.scrollIntoView({ block: 'start' });
@@ -366,6 +364,7 @@ export default function ClassesPage() {
           </Card>
 
           <LessonContent
+            mobile={mobile}
             titleRef={lessonTitle}
             course={selectedCourse}
             lesson={activeLesson}
@@ -381,9 +380,9 @@ export default function ClassesPage() {
   }
 
   return (
-    <div className={mobile ? 'grid gap-4 p-4' : 'grid gap-6'}>
+    <div className={mobile ? 'grid gap-4 p-4' : 'mx-auto grid max-w-7xl gap-6 px-6 py-5'}>
       <div>
-        {mobile && state?.fromPractice ? <Button variant="ghost" className="px-0" onClick={() => navigate(-1)}><ArrowLeft className="h-4 w-4" /> Volver a la práctica</Button> : null}
+        {state?.fromPractice ? <Button variant="ghost" className="px-0" onClick={() => navigate(-1)}><ArrowLeft className="h-4 w-4" /> Volver a la práctica</Button> : null}
         <h1 className="text-3xl font-black">Clases</h1>
         <p className="mt-2 text-slate-600">Lecciones cortas para reforzar temas antes de rendir simulacros.</p>
       </div>

@@ -305,6 +305,13 @@ export default function VehicleStartPanel({
             {intent === 'exam' ? 'Elige tu licencia para el simulacro de 40 preguntas.' : intent === 'adaptive' ? 'Elige tu licencia para entrenar.' : 'Luego elige la categoría de tu licencia.'}
           </p>
         </div>
+      ) : !landing && !selectedCategory ? (
+        <div className="text-center">
+          <h1 className="font-display text-3xl font-black text-ink">Elige tu vehículo y licencia</h1>
+          <p className="mt-2 text-slate-600">
+            {intent === 'exam' ? 'Al elegir tu licencia, comenzarás el simulacro de 40 preguntas.' : intent === 'adaptive' ? 'Al elegir tu licencia, comenzarás el entrenamiento.' : 'Te mostraremos las prácticas de tu categoría.'}
+          </p>
+        </div>
       ) : <div className="mx-auto max-w-5xl text-center">
         {landing ? (
           <div className={cn('text-sm font-bold text-brand md:hidden', selectedCategory && 'flex items-center justify-between gap-2')}>
@@ -621,7 +628,7 @@ export default function VehicleStartPanel({
         </section>
       ) : null}
 
-      {!mobileChooser && <div className="mx-auto mt-8 flex max-w-5xl flex-col gap-4 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 sm:flex-row sm:items-center">
+      {landing && <div className="mx-auto mt-8 flex max-w-5xl flex-col gap-4 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 sm:flex-row sm:items-center">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-success text-white">
           <BookOpen className="h-6 w-6" />
         </span>

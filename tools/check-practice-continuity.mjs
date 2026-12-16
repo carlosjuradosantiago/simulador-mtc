@@ -21,7 +21,22 @@ const draft = {
   order: questionOrder(questions), index: 1, pendingAnswers: { 1: 12 }, answered: 1,
   marked: [], startedAt: 1000, expiresAt: 2401000,
 };
+const desktop = {
+  ...draft, editableExam: true, pendingAnswers: { 1: 12, 2: 21 }, marked: [2], answered: 2,
+};
+assert.equal(savePracticeDraft(desktop), true);
+assert.deepEqual(loadPracticeDraft(draft).pendingAnswers, desktop.pendingAnswers);
+assert.equal(savePracticeDraft({ ...desktop, mode: 'quick', expiresAt: null }), false);
+assert.equal(savePracticeDraft({ ...desktop, mode: 'adaptive', strategy: 'adaptive' }), false);
+assert.equal(savePracticeDraft({ ...desktop, editableExam: 'false' }), false);
+assert.equal(latestPractice(1).answered, 2);
+assert.equal(savePracticeDraft({ ...desktop, pendingAnswers: { 1: 11, 2: 21 } }), true);
+const edited = loadPracticeDraft(draft);
+assert.equal(edited.editableExam, true);
+assert.equal(edited.expiresAt, draft.expiresAt);
+assert.deepEqual(edited.marked, [2]);
 assert.equal(savePracticeDraft(draft), true);
+assert.equal(loadPracticeDraft(draft).editableExam, undefined);
 assert.equal(loadPracticeDraft(draft).index, 1);
 assert.equal(latestPractice(1).href, '/simulacro/24?mode=exam&strategy=random');
 assert.equal(latestPractice(2), null);
@@ -82,11 +97,22 @@ assert.deepEqual(restored.pendingAnswers, { 1: 12 });
 assert.equal(restored.feedback[2].opcionCorrecta.id, 21);
 assert.equal(restored.feedback[2].explicacion, 'Norma local');
 assert.throws(() => restorePractice(draft, [], []));
+assert.throws(() => restorePractice(edited, open.preguntas, open.respuestasGuardadas));
+session.respuestas_detalle = [];
+const current = await state();
+const resumed = restorePractice(edited, current.preguntas, current.respuestasGuardadas);
+assert.deepEqual(questionOrder(resumed.questions), draft.order);
+assert.deepEqual(resumed.answers, { 1: 11, 2: 21 });
+assert.deepEqual(resumed.feedback, {});
+assert.deepEqual(resumed.pendingAnswers, {});
+assert.throws(() => restorePractice({ ...edited, pendingAnswers: { 1: 21 } }, current.preguntas, []));
+assert.throws(() => restorePractice({ ...edited, pendingAnswers: {} }, current.preguntas, []));
 session.estado = 'FINALIZADO';
 assert.equal((await state('')).intentoId, undefined);
 assert.equal(attempts.length, 0);
 const closed = await state();
 assert.equal(completedAttempt(closed, draft), 70);
+assert.equal(completedAttempt(closed, edited), 70);
 for (const change of [{ intentoId: null }, { practiceSessionId: 99 }, { categoryId: 25 }, { tipoSesion: 'PRACTICA_CORTA' }]) {
   assert.throws(() => completedAttempt({ ...closed, ...change }, draft));
 }
