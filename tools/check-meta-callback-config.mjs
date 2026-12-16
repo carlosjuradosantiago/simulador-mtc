@@ -11,5 +11,6 @@ assert.deepEqual(redirects[0], {
   permanent: false,
 });
 
-assert.deepEqual(config.rewrites.at(-1), { source: '/(.*)', destination: '/index.html' });
+assert(!config.rewrites.some(({ source }) => source === callback || source === '/(.*)'));
+assert(config.rewrites.some(({ source, destination }) => source === '/auth/callback' && destination === '/index.html'));
 console.log('Meta callback configuration OK');

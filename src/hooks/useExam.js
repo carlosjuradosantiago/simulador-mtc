@@ -7,11 +7,11 @@ import {
 } from '../utils/practiceDraft.js';
 import { OFFICIAL_EXAM_RULES } from '../data/examRules.js';
 import { api, resolveCategoryId, toQuestion, toResult } from '../services/api.js';
+import { entryMetadata, getVisitorId } from '../utils/analytics.js';
 
 const QUICK_PRACTICE_QUESTIONS = 5;
 const ADAPTIVE_PRACTICE_QUESTIONS = 40;
 const inFlightStarts = new Map();
-const VISITOR_KEY = 'simuladormtc:visitorId';
 
 function getStartRequest(key, createRequest) {
   const existing = inFlightStarts.get(key);
@@ -69,6 +69,7 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
   }), [user?.id, category, mode, practiceStrategy]);
   const activeRef = useRef(null);
   const unconfirmedRef = useRef(false);
+  const attemptedRef = useRef(false);
 
   const discardPractice = useCallback(() => {
     const { userId, categoryId, mode, strategy } = scope;
@@ -137,6 +138,7 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
         .map((question) => toQuestion(question, category));
       const restored = draft && restorePractice(draft, normalized, response.respuestasGuardadas);
       const nextQuestions = restored ? restored.questions : normalized;
+      attemptedRef.current = Boolean(draft?.attempted || (restored && Object.keys(restored.answers).length));
       const duration = response.tiempoRestante ?? response.durationSeconds ?? OFFICIAL_EXAM_RULES.durationSeconds;
       const expiresAt = timedSession ? draft?.expiresAt ?? Date.now() + duration * 1000 : null;
       startedAtRef.current = draft?.startedAt ?? startedAtRef.current;
@@ -161,15 +163,9 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
         return;
       }
       if (nextSessionId && nextQuestions.length > 0) {
-        let visitorId = null;
-        try {
-          visitorId = window.localStorage.getItem(VISITOR_KEY);
-        } catch {
-          // Anonymous tracking must not block practice.
-        }
         api.trackEvent({
           type: 'practice_started',
-          visitorId,
+          visitorId: getVisitorId(),
           path: window.location.pathname,
           metadata: {
             categoryId,
@@ -177,6 +173,7 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
             strategy: practiceStrategy,
             questionCount: nextQuestions.length,
             sessionId: nextSessionId,
+            ...entryMetadata(),
           },
         });
       }
@@ -200,9 +197,10 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
     if (!sessionId || draft?.sessionId !== sessionId || loading) return;
     setCanResume(savePracticeDraft({
       ...draft, index: currentIndex, marked, answered: Object.keys(answers).length,
+      attempted: attemptedRef.current,
       pendingAnswers: draft.editableExam ? answers : pendingAnswers,
     }));
-  }, [sessionId, currentIndex, marked, pendingAnswers, answers, loading]);
+  }, [sessionId, currentIndex, marked, pendingAnswers, answers, loading, saveError]);
 
   useEffect(() => {
     const deadline = session?.expiresAt;
@@ -227,6 +225,13 @@ export function useExam(category, mode = 'quick', strategy = 'random') {
   const selectAnswer = useCallback(async (questionId, optionId) => {
     const draft = activeRef.current;
     if (!sessionId || draft?.sessionId !== sessionId || (draft.expiresAt && secondsLeft(draft.expiresAt) === 0)) return null;
+    if (!attemptedRef.current) {
+      attemptedRef.current = true;
+      api.trackEvent({
+        type: 'practice_first_answer', visitorId: getVisitorId(), path: window.location.pathname,
+        metadata: { categoryId: draft.categoryId, mode: draft.mode, ...entryMetadata() },
+      });
+    }
     if (draft.editableExam) {
       setAnswers((current) => ({ ...current, [questionId]: optionId }));
       return null;

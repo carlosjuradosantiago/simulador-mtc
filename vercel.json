@@ -58,6 +58,16 @@
       "source": "/seo/:slug",
       "destination": "/:slug",
       "permanent": true
+    },
+    {
+      "source": "/se%C3%B1ales-de-tr%C3%A1nsito",
+      "destination": "/senales-de-transito",
+      "permanent": true
+    },
+    {
+      "source": "/reglas-de-tr%C3%A1nsito-peru",
+      "destination": "/reglas-de-transito-peru",
+      "permanent": true
     }
   ],
   "headers": [
@@ -238,6 +248,78 @@
           "value": "noindex, follow"
         }
       ]
+    },
+    {
+      "source": "/admin/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/login",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/registro",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/suscripcion",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/ranking",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/configuracion",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/mi-suscripcion",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/404.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -362,7 +444,111 @@
       "destination": "/seo/preguntas-mtc/:slug.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/planes",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/practica-invitado/:categoria",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/suscripcion",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/terminos-y-condiciones",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/terminos",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/politica-de-cambios-y-devoluciones",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/politica-devoluciones",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/politica-de-privacidad",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/libro-reclamaciones",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/registro",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/auth/callback",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/simulacro/:categoria",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/reclamaciones",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/finanzas",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/preguntas",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/banco-preguntas",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/clases",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/resultados",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/resultados/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ranking",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/perfil",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/mi-suscripcion",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/configuracion",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/checkout",
       "destination": "/index.html"
     }
   ]

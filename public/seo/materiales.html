@@ -85,8 +85,9 @@
       .source-pills { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
       .source-pills a { border:1px solid var(--line); border-radius:999px; padding:7px 10px; color:var(--brand); font-size:12px; font-weight:800; }
       .source-pills a:hover { border-color:var(--brand); background:#f2f7ff; }
+      #directorio-preguntas, #practicar-licencia { scroll-margin-top:90px; }
       .question-directory { display:grid; gap:12px; margin-top:18px; }
-      .question-directory details { padding:0; overflow:hidden; }
+      .question-directory details { scroll-margin-top:90px; padding:0; overflow:hidden; }
       .question-directory summary { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 18px; background:#f8fbff; }
       .question-directory summary span { color:var(--brand); }
       .question-directory ul { margin:0; padding:8px 18px 16px 42px; columns:2; column-gap:36px; }
@@ -137,7 +138,7 @@
         nav a[href="/"] { display:none; }
         .logo, nav a, .source-list a, .source-pills a, .question-directory a, .footer a { display:inline-flex; align-items:center; min-height:44px; }
         nav a { min-width:44px; justify-content:center; }
-        .footer a, .notice a, .current-rule a { text-decoration:underline; text-underline-offset:3px; }
+        .footer a, .notice a, .reviewed a, .current-rule a { text-decoration:underline; text-underline-offset:3px; }
         section { padding:18px 0; }
         .hero { padding:0; }
         .hero-grid, .grid.three, .question-media-grid { grid-template-columns:minmax(0,1fr); }
@@ -209,7 +210,7 @@
           <p class="answer-label">Respuesta breve</p>
           <h2 id="respuesta-breve">Lo esencial</h2>
           <p>Esta biblioteca reúne las guías por categoría y dirige cada descarga a su balotario oficial para que estudies con una referencia verificable.</p>
-          <p class="reviewed">Revisión editorial: 29 de agosto de 2026. Contrastado con publicaciones oficiales enlazadas en esta página.</p>
+          <p class="reviewed">Revisión editorial: 29 de agosto de 2026. Consulta las fuentes enlazadas.</p>
         </div>
       </section>
 
@@ -232,6 +233,7 @@
           </div>
         </div>
       </section>
+
 
 
 
@@ -405,7 +407,7 @@
         <p><a href="/metodologia-simulador-mtc" style="color:#fff;">Cómo se prepara y revisa el contenido</a></p>
         <p><a href="/materiales" style="color:#fff;">Balotarios y materiales</a> · <a href="/contacto" style="color:#fff;">Contacto</a></p>
         <p><a href="https://github.com/carlosjuradosantiago/simulador-mtc" rel="noopener noreferrer" style="color:#fff;">Código y documentación del proyecto en GitHub</a></p>
-        <p>Revisión editorial: 29 de agosto de 2026. Verifica siempre la información vigente antes de rendir tu examen.</p>
+        <p>Verifica siempre la información vigente antes de rendir tu examen.</p>
       </div>
     </footer>
     <script src="/static-seo-analytics.js" defer data-static-analytics></script>

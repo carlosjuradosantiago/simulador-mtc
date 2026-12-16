@@ -7,17 +7,14 @@ import { fallbackLicenseCategories } from '../data/vehicleChoices.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { api } from '../services/api.js';
 import { cn } from '../utils/cn.js';
+import { entryMetadata, getVisitorId } from '../utils/analytics.js';
 import { readStoredRound, scoreGuestRound, storeRound } from '../utils/guestPractice.js';
 
-const VISITOR_KEY = 'simuladormtc:visitorId';
-
 function trackGuest(type, categoryId) {
-  let visitorId = null;
-  try {
-    visitorId = window.localStorage.getItem(VISITOR_KEY);
-  } catch {
-  }
-  api.trackEvent({ type, visitorId, path: window.location.pathname, metadata: { categoryId } });
+  api.trackEvent({
+    type, visitorId: getVisitorId(), path: window.location.pathname,
+    metadata: { categoryId, mode: 'guest', ...entryMetadata() },
+  });
 }
 
 function guestToQuick(categoryId) {
@@ -66,7 +63,10 @@ function GuestRound({ category }) {
   function confirmAnswer(event) {
     event.preventDefault();
     if (choice === null || revealed) return;
-    if (index === 0) trackGuest('guest_practice_started', category.id);
+    if (index === 0) {
+      trackGuest('guest_practice_started', category.id);
+      trackGuest('practice_first_answer', category.id);
+    }
     setAnswers([...answers, choice]);
   }
 

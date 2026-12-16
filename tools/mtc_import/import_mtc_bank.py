@@ -12,6 +12,7 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[2]
+URBAN_LIMITS = json.loads((ROOT / "tools" / "urban-speed-limits.json").read_text(encoding="utf-8"))
 PAYLOAD = ROOT / "data" / "mtc_extracted" / "questions_deduped.json"
 DEFAULT_STATE = ROOT / "data" / "mtc_extracted" / "import_edge_state.json"
 DEFAULT_API_BASE = "https://wazikdsfacrawhphzltn.supabase.co/functions/v1/api"
@@ -70,6 +71,22 @@ def build_import_rows(questions: list[dict[str, Any]]) -> dict[str, Any]:
         first_source = sources[0] if sources else question
         source_class = first_source.get("clase") or first_source.get("source_code")
         fundamento = clean_import_text(question.get("fundamento") or None)
+        explanation = fundamento
+        limit = URBAN_LIMITS.get(question.get("canonical_key"))
+        if limit:
+            avenue = limit == "50 km/h"
+            previous = 60 if avenue else 40
+            explanation = (
+                f"El límite general vigente es {limit[:2]} km/h. El PDF conserva la clave histórica de {previous} km/h. "
+                f"Artículo 162.a.{2 if avenue else 1} del Reglamento Nacional de Tránsito, modificado por el D. S. 025-2021-MTC."
+            )
+            options = [
+                {**option, "text": limit if avenue and option["is_correct"] else option["text"],
+                 "is_correct": option["is_correct"] if avenue else option["text"] == limit}
+                for option in options
+            ]
+            if sum(option["text"] == limit for option in options) != 1:
+                raise ValueError(f"Pregunta {index}: debe existir una sola alternativa con el límite vigente.")
         question_rows.append({
             "_import_index": index,
             "id_tipo_examen": 2,
@@ -81,7 +98,7 @@ def build_import_rows(questions: list[dict[str, Any]]) -> dict[str, Any]:
             "clase": source_class,
             "numero_pdf": first_source.get("numero_pdf"),
             "fundamento": fundamento,
-            "explicacion": fundamento,
+            "explicacion": explanation,
         })
         for option in options:
             media = option["media"][0] if option.get("media") else None

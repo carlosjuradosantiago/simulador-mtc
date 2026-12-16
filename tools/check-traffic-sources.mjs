@@ -1,12 +1,48 @@
 import assert from 'node:assert/strict';
 import { classifyTrafficSource } from '../supabase/functions/api/_shared/traffic-source.ts';
+import { entryMetadata, referrerOrigin } from '../src/utils/analytics.js';
 
 assert.equal(classifyTrafficSource('/?utm_source=Newsletter', ''), 'newsletter');
 assert.equal(classifyTrafficSource('/', 'https://www.google.com/search?q=simulador+mtc'), 'Google');
+assert.equal(classifyTrafficSource('/', 'https://www.google.com.pe/'), 'Google');
+assert.equal(classifyTrafficSource('/', 'android-app://com.google.android.googlequicksearchbox/'), 'Google');
+assert.equal(classifyTrafficSource('/', 'https://accounts.google.com/'), 'Acceso con Google');
+assert.equal(classifyTrafficSource('/', 'https://gemini.google.com/'), 'Gemini');
+assert.equal(classifyTrafficSource('/', 'https://drive.google.com/'), 'drive.google.com');
+assert.equal(classifyTrafficSource('/', 'https://google.example.net/'), 'google.example.net');
+assert.equal(classifyTrafficSource('/?utm_source=Instagram', 'https://www.google.com/'), 'instagram');
 assert.equal(classifyTrafficSource('/', 'https://chatgpt.com/c/example'), 'ChatGPT');
 assert.equal(classifyTrafficSource('/', 'https://www.perplexity.ai/search/example'), 'Perplexity');
 assert.equal(classifyTrafficSource('/', 'https://simuladormtc.com/simulador-mtc'), 'Navegación interna');
 assert.equal(classifyTrafficSource('/', ''), 'Directo');
 assert.equal(classifyTrafficSource('/', 'not a url'), 'Otro sitio');
+
+assert.equal(referrerOrigin('https://www.google.com/search?q=datos'), 'https://www.google.com/');
+assert.equal(referrerOrigin('android-app://com.google.android.googlequicksearchbox/'), 'android-app://com.google.android.googlequicksearchbox/');
+assert.equal(referrerOrigin('not a url'), null);
+let saved;
+globalThis.sessionStorage = { getItem: () => saved ?? null, setItem: (_, value) => { saved = value; } };
+globalThis.window = { matchMedia: () => ({ matches: true }) };
+globalThis.document = { referrer: 'https://www.google.com.pe/' };
+globalThis.location = new URL('https://www.simuladormtc.com/preguntas-mtc/prueba');
+const entry = { entryType: 'question', entryLayout: 'mobile' };
+assert.deepEqual(entryMetadata(true), entry);
+window.matchMedia = () => ({ matches: false });
+document.referrer = location.href;
+location.pathname = '/practica-invitado/25';
+assert.deepEqual(entryMetadata(true), entry);
+location.pathname = '/simulacro/25';
+assert.deepEqual(entryMetadata(), entry);
+document.referrer = 'https://accounts.google.com/';
+assert.deepEqual(entryMetadata(true), entry);
+saved = JSON.stringify({ ...entry, time: Date.now() - 1800001 });
+location.pathname = '/';
+assert.deepEqual(entryMetadata(), { entryType: 'home', entryLayout: 'desktop' });
+location.pathname = '/balotario-mtc-a1';
+location.search = '?utm_source=tiktok';
+assert.equal(entryMetadata(true).entryType, 'bank');
+sessionStorage.getItem = () => { throw new Error('disabled'); };
+location.pathname = '/simulador-mtc-a1';
+assert.equal(entryMetadata(true).entryType, 'simulator');
 
 console.log('Traffic source classification check passed');

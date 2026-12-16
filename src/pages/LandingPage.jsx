@@ -194,14 +194,18 @@ export default function LandingPage() {
 
           <div className="mt-10 border-t border-line pt-8">
             <h3 className="font-display text-2xl font-black text-ink">Elige la guía de tu licencia</h3>
-            <p className="mt-2 text-base leading-6 text-slate-600">Cada categoría tiene preguntas, alternativas, respuestas y referencias al balotario que le corresponde.</p>
-            <nav className="mt-5 grid border-t border-line sm:grid-cols-2 lg:grid-cols-3" aria-label="Simuladores MTC por categoría">
+            <p className="mt-2 text-base leading-6 text-slate-600">Elige tu categoría para practicar o consulta su balotario con preguntas y respuestas.</p>
+            <nav className="mt-5 grid border-t border-line sm:grid-cols-2 lg:grid-cols-3" aria-label="Simuladores y balotarios MTC por categoría">
               {licenseGuides.map(([code, description, href]) => (
-                <a key={href} href={href} className="group flex min-h-20 items-center gap-3 border-b border-line px-2 py-4 sm:odd:border-r lg:border-r lg:[&:nth-child(3n)]:border-r-0">
-                  <strong className="font-display text-lg font-black text-brand">{code}</strong>
-                  <span className="text-sm font-semibold leading-5 text-slate-600 group-hover:text-ink">{description}</span>
-                  <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-slate-400 group-hover:text-brand" aria-hidden="true" />
-                </a>
+                <div key={href} className="flex min-h-20 items-center gap-2 border-b border-line px-2 py-2 sm:odd:border-r lg:border-r lg:[&:nth-child(3n)]:border-r-0">
+                  <a href={href} aria-label={`Simulador MTC ${code} · ${description}`} className="group flex min-h-11 flex-1 items-center gap-2">
+                    <strong className="font-display text-lg font-black text-brand group-hover:underline">{code}</strong>
+                    <span className="text-sm font-semibold leading-5 text-slate-600 group-hover:text-ink">{description}</span>
+                  </a>
+                  <a href={`/balotario-mtc-${code.toLowerCase()}`} aria-label={`Balotario MTC ${code}`} className="inline-flex min-h-11 items-center px-1 text-sm font-bold text-brand underline underline-offset-4 hover:text-brand-dark">
+                    Balotario
+                  </a>
+                </div>
               ))}
             </nav>
           </div>

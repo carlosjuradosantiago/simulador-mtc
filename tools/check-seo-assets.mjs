@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { withCurrentTrafficAnswer } from './current-traffic-answer.mjs';
 
 const siteUrl = 'https://www.simuladormtc.com';
 const repositoryUrl = 'https://github.com/carlosjuradosantiago/simulador-mtc';
 const seoDir = path.resolve('public', 'seo');
-const currentStreetSpeedAnswers = new Map([
-  ['594dad5d0c2f9df0a2fd470a943d2f4edab8c8e1f13c8135e26a97a8776023b8', '30km/h.'],
-  ['6aff279a6911a30904afa375535023a3e874deb12c3c1e7beb9bae7abcb68ba4', '30km/h'],
-]);
 const questionPages = new Set([
   'flecha-verde-semaforo-pregunta-mtc.html',
   'linea-amarilla-discontinua-pregunta-mtc.html',
@@ -55,13 +52,14 @@ function decodeHtmlText(value) {
 }
 
 function checkPublishedAnswer(html, schema, question, file) {
-  const current = currentStreetSpeedAnswers.get(question.id);
-  assert.equal(schema?.acceptedAnswer?.text, current || question.correctAnswer, file + ': respuesta del schema inesperada');
-  if (!current) return;
-  assert.match(question.correctAnswer, /^40\s?km\/h\.?$/, file + ': se alteró la clave histórica del banco');
-  assert.match(html, /<strong>Respuesta vigente:?<\/strong>\s*(?:<p>)?30km\/h/, file + ': falta la respuesta vigente de 30 km/h');
+  assert.equal(schema?.acceptedAnswer?.text, question.correctAnswer, file + ': respuesta del schema inesperada');
+  if (!question.historicalAnswer) return;
+  const avenue = question.historicalAnswer.startsWith('60');
+  assert.equal(question.correctAnswer.replace(/[ .]/g, ''), avenue ? '50km/h' : '30km/h');
+  assert.match(html, /Respuesta vigente/, file + ': falta identificar la respuesta vigente');
   assert.match(html, /clave histórica.*025-2021-MTC/, file + ': falta distinguir la clave histórica y citar la norma');
-  assert.doesNotMatch(html, /La respuesta correcta es: 40\s?km\/h/, file + ': se publicó la clave histórica como respuesta válida');
+  assert(html.includes(avenue ? 'artículo 162.a.2' : 'artículo 162.a.1'), file + ': numeral incorrecto');
+  if (avenue) assert(!schema.suggestedAnswer.some(({ text }) => /^60\s?km\/h/.test(text)), file + ': alternativa antigua');
 }
 
 async function main() {
@@ -221,6 +219,23 @@ async function main() {
   assert(!htmlFiles.includes('simulador-mtc.html'), 'La página genérica duplicada no debe volver a generarse');
   assert(!sitemapCore.includes(`${siteUrl}/simulador-mtc</loc>`), 'El sitemap no debe publicar la URL genérica redirigida');
 
+  const subjects = JSON.parse(await readFile(path.resolve('tools/seo-question-subjects.json'), 'utf8'));
+  assert.deepEqual(Object.keys(subjects).sort(), questionBank.pages.map(({ id }) => id).sort(), 'Faltan títulos editoriales o sobran IDs');
+  const incoming = new Set();
+  const paths = new Set(htmlFiles.map((file) => '/' + file.slice(0, -5)));
+  const spa = new Set(vercelConfig.rewrites.filter(({ destination }) => destination === '/index.html').map(({ source }) => source));
+  assert(!spa.has('/(.*)'), 'Las URL desconocidas no deben servir la portada');
+  assert.match(await readFile(path.resolve('public/404.html'), 'utf8'), /name="robots" content="noindex/);
+  for (const [, route] of appRoutes.matchAll(/<Route path="(\/[^"]*)"/g)) {
+    assert(route === '/' || paths.has(route) || spa.has(route), 'Falta la ruta pública ' + route);
+  }
+  const validTargets = new Set(['/', ...paths, ...spa,
+    ...categoryBank.categories.map(({ categoryId }) => '/practica-invitado/' + categoryId),
+    ...(await readdir(path.resolve('public/mtc-official'))).map((pdf) => '/mtc-official/' + pdf),
+  ]);
+  const dates = new Map([...sitemapUrls.matchAll(/<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/g)]
+    .map(([, url, date]) => [url, date]));
+  assert.equal(dates.size, paths.size + 1, 'Debe haber una URL canónica con lastmod por página');
   const titles = new Set();
   const descriptions = new Set();
   const canonicals = new Set();
@@ -228,10 +243,16 @@ async function main() {
   for (const file of htmlFiles) {
     const html = await readFile(path.join(seoDir, file), 'utf8');
     const isContactPage = file === 'contacto.html';
+    for (const [, href] of html.matchAll(/<a\s[^>]*?\bhref="([^"]+)"/g)) {
+      const target = new URL(decodeHtmlText(href), siteUrl + '/' + file.slice(0, -5));
+      if (target.origin !== siteUrl) continue;
+      assert(validTargets.has(target.pathname), file + ': enlace interno sin destino ' + href);
+      if (href.startsWith('#')) assert(html.includes(`id="${href.slice(1)}"`), file + ': ancla inexistente ' + href);
+    }
     assert(!/[ÃÂ]/.test(html), `${file}: contiene texto con codificación dañada`);
     assert(html.includes('<html lang="es-PE">'), `${file}: falta lang="es-PE"`);
     assert(html.includes('max-snippet:-1'), `${file}: el contenido no permite fragmentos amplios`);
-    assert(html.includes('Respuesta breve'), `${file}: falta una respuesta breve citable`);
+    assert(html.includes('Respuesta breve') || /<h2 id="respuesta-breve">Respuesta (?:correcta|vigente)<\/h2>/.test(html), `${file}: falta una respuesta breve citable`);
     if (!isContactPage) {
       assert(html.includes('Fuentes consultadas'), `${file}: faltan fuentes visibles`);
       assert(html.includes('https://www.gob.pe/institucion/mtc/'), `${file}: falta una fuente primaria del MTC`);
@@ -262,7 +283,8 @@ async function main() {
     assert(!titles.has(title), `${file}: title duplicado: ${title}`);
     assert(!descriptions.has(description), `${file}: description duplicada: ${description}`);
     assert(!canonicals.has(canonical), `${file}: canonical duplicado: ${canonical}`);
-    assert(canonical.startsWith(`${siteUrl}/`), `${file}: canonical fuera del dominio`);
+    assert.equal(canonical, `${siteUrl}/${file.slice(0, -5)}`, `${file}: canonical inesperado`);
+    assert(!title.includes('…') && !description.includes('…'), `${file}: texto recortado`);
     assert(sitemapUrls.includes(`<loc>${canonical}</loc>`), `${file}: canonical ausente de los sitemaps`);
 
     titles.add(title);
@@ -317,15 +339,25 @@ async function main() {
       const mobile = firstMatch(html, /<div class="mobile-guest">([\s\S]*?)<\/div>/, 'acciones móviles', file);
       assert(mobile.includes(`href="/practica-invitado/${categoryId}">Probar 5 preguntas sin cuenta</a>`), `${file}: la prueba móvil no conserva la categoría`);
       assert(mobile.includes(`href="/mtc-official/balotario_${code}.pdf"`), `${file}: falta el PDF móvil de la categoría`);
-      assert(html.includes(`href="/#register?category=${categoryId}&amp;next=`), `${file}: se perdió el registro de escritorio`);
+      const desktop = firstMatch(html, /<div class="actions">([\s\S]*?)<\/div>/, 'acciones de escritorio', file);
+      assert(desktop.includes(`href="/practica-invitado/${categoryId}">Probar 5 preguntas sin cuenta</a>`), `${file}: se perdió la práctica de escritorio`);
     }
     if (generatedQuestion) {
       assert(types.has('Quiz'), `${file}: falta schema Quiz`);
       assert(html.includes('Alternativas, respuesta y fuente'), `${file}: falta el bloque verificable`);
+      assert(!types.has('FAQPage') && !html.includes('Respuesta indicada en el balotario'), file + ': respuesta duplicada');
+      assert(title.startsWith(subjects[generatedQuestion.id]), file + ': título distinto al editorial');
+      const related = [...html.matchAll(/<a href="\/(preguntas-mtc\/[^"]+)"/g)].map(([, slug]) => slug);
+      assert.equal(new Set(related).size, 4, file + ': se esperan cuatro preguntas relacionadas distintas');
+      for (const slug of related) {
+        assert.notEqual(slug, generatedQuestion.slug);
+        assert.equal(generatedQuestionByFile.get(slug + '.html')?.topicSlug, generatedQuestion.topicSlug);
+        incoming.add(slug);
+      }
       assert.equal((html.match(/class="quiz-panel question-variant"/g) || []).length, generatedQuestion.variants.length, `${file}: faltan variantes visibles`);
       const quiz = graph.find((item) => item['@type'] === 'Quiz');
       assert.equal(quiz?.hasPart?.length, generatedQuestion.variants.length, `${file}: schema Quiz incompleto`);
-      for (const [index, variant] of generatedQuestion.variants.entries()) {
+      for (const [index, variant] of generatedQuestion.variants.map(withCurrentTrafficAnswer).entries()) {
         assert(html.includes(escapeRawHtml(variant.text)), `${file}: se alteró el enunciado ${variant.id}`);
         assert(html.includes(escapeRawHtml(variant.correctAnswer)), `${file}: se alteró la respuesta ${variant.id}`);
         checkPublishedAnswer(html, quiz.hasPart[index], variant, file);
@@ -355,7 +387,7 @@ async function main() {
       assert.equal((sampleBlock.match(/class="topic-meta"/g) || []).length, 40, `${file}: faltan temas visibles`);
       const quiz = graph.find((item) => item['@type'] === 'Quiz');
       assert.equal(quiz?.hasPart?.length, 40, `${file}: el schema no contiene las 40 preguntas`);
-      for (const [index, question] of category.questions.entries()) {
+      for (const [index, question] of category.questions.map(withCurrentTrafficAnswer).entries()) {
         assert(sampleBlock.includes(escapeRawHtml(question.text)), `${file}: se alteró el enunciado ${question.id}`);
         assert(sampleBlock.includes(escapeRawHtml(question.correctAnswer)), `${file}: se alteró la respuesta ${question.id}`);
         assert(sampleBlock.includes(`página ${question.sourcePage}`), `${file}: falta la página de origen de ${question.id}`);
@@ -381,7 +413,7 @@ async function main() {
       const topicBlock = html.match(/<section class="topic-section"[\s\S]*?<\/section>/)?.[0] || '';
       assert.equal((topicBlock.match(/<li><span>[ABCD]<\/span>/g) || []).length, topic.questions.length * 4, `${file}: faltan alternativas visibles`);
       assert.equal((topicBlock.match(/Respuesta (?:correcta|vigente):/g) || []).length, topic.questions.length, `${file}: faltan respuestas visibles`);
-      for (const [index, question] of topic.questions.entries()) {
+      for (const [index, question] of topic.questions.map(withCurrentTrafficAnswer).entries()) {
         assert(topicBlock.includes(escapeRawHtml(question.text)), `${file}: se alteró el enunciado ${question.id}`);
         assert(topicBlock.includes(escapeRawHtml(question.correctAnswer)), `${file}: se alteró la respuesta ${question.id}`);
         for (const option of question.options) {
@@ -394,8 +426,11 @@ async function main() {
     }
 
     const webpage = graph.find((item) => item['@type'] === (isContactPage ? 'ContactPage' : 'WebPage'));
-    assert.equal(webpage.dateModified, '2026-08-29', `${file}: fecha editorial inesperada`);
-    assert.equal(webpage.lastReviewed, '2026-08-29', `${file}: fecha de revisión editorial inesperada`);
+    assert.equal(webpage.dateModified, dates.get(canonical), `${file}: fecha discordante entre schema y sitemap`);
+    if (generatedQuestion || category || topic) assert.equal(webpage.dateModified, '2026-12-15', file + ': falta indicar el cambio de contenido');
+    const ruleChecked = ['ea6e1414df', '8330cb2ad1', '7b6a3b8bef', '8c91a48126', 'd8a40daa24'].includes(generatedQuestion?.id);
+    assert.equal(webpage.lastReviewed, ruleChecked ? '2026-12-15' : '2026-08-29', `${file}: fecha de revisión editorial inesperada`);
+    if (ruleChecked) assert(html.includes('Norma contrastada el 15 de diciembre de 2026'), file + ': fecha de verificación normativa ausente');
     assert(webpage.mainEntity?.['@id'], `${file}: WebPage no enlaza su recurso principal`);
 
     const relatedBlock = html.match(/<div class="guide-strip">([\s\S]*?)<\/div>/)?.[1] || '';
@@ -406,6 +441,7 @@ async function main() {
   for (const crawler of ['Google-Extended', 'OAI-SearchBot', 'ChatGPT-User', 'GPTBot', 'Claude-SearchBot', 'Claude-User', 'ClaudeBot', 'PerplexityBot', 'Applebot']) {
     assert(robots.includes(`User-agent: ${crawler}\nAllow: /`), `robots.txt: falta permiso para ${crawler}`);
   }
+  assert.equal(incoming.size, questionBank.pages.length, 'Cada ficha debe recibir al menos un enlace desde otra ficha');
   assert(robots.includes(`Sitemap: ${siteUrl}/sitemap.xml`), 'robots.txt: falta sitemap');
   for (const filename of ['sitemap-core.xml', 'sitemap-categories.xml', 'sitemap-topics.xml', 'sitemap-questions.xml', 'sitemap-images.xml']) {
     assert(sitemap.includes(`<loc>${siteUrl}/${filename}</loc>`), `sitemap.xml: falta ${filename}`);

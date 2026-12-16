@@ -63,21 +63,26 @@ async function check(browser, { origin, serve, output }, width, height) {
   try {
     for (const [path, id, name] of guides) {
       await page.goto(origin + path);
-      if (!mobile && name === 'P45') {
-        await screen(name, page.getByRole('link', { name: 'Practicar A1', exact: true }));
-        continue;
-      }
       const cta = page.getByRole('link', { name: trial });
       assert.equal(await cta.getAttribute('href'), '/practica-invitado/' + id);
       await screen(name, cta, mobile && (name === 'B2C' || height >= 640));
       await cta.click();
       await page.getByText('Pregunta 1 de 5').waitFor();
+      assert.equal(await dialog.count(), 0, 'La prueba sin cuenta no pide registro');
       assert.equal(new URL(page.url()).pathname, '/practica-invitado/' + id);
     }
     await page.goto(origin + '/planes');
     await screen('planes', page.getByRole('link', { name: /Suscribirme por/ }));
     await page.goto(origin);
     await screen('portada', button(/Vehículo grande.*Elegir categoría/));
+    const guidesNav = page.getByRole('navigation', { name: 'Simuladores y balotarios MTC por categoría' });
+    for (const code of ['a1', 'a2a', 'a2b', 'a3a', 'a3b', 'a3c', 'b2a', 'b2b', 'b2c']) {
+      for (const type of ['simulador', 'balotario']) {
+        const link = guidesNav.locator(`a[href="/${type}-mtc-${code}"]`);
+        assert.ok(await link.isVisible(), `Enlace ausente: ${type} ${code}`);
+        assert.ok((await link.boundingBox()).height >= 44, `Área táctil insuficiente: ${type} ${code}`);
+      }
+    }
     const header = page.getByRole('banner');
     assert.ok((await header.boundingBox()).height <= 73);
     await header.getByRole('button', { name: 'Crear cuenta' }).click();
@@ -143,7 +148,7 @@ export async function checkMobileUX(config) {
   if (config.output) await mkdir(config.output, { recursive: true });
   const browser = await chromium.launch();
   try {
-    for (const size of [[320, 568], [360, 640], [390, 800], [412, 850], [640, 900], [767, 960], [800, 360]]) {
+    for (const size of [[320, 568], [360, 640], [390, 800], [412, 850], [640, 900], [767, 960], [800, 360], [1366, 768]]) {
       await check(browser, config, ...size);
     }
   } finally {

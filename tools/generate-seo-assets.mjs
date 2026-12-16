@@ -1,20 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { entryMetadata, getVisitorId, referrerOrigin } from '../src/utils/analytics.js';
 import { resolveRemoteEnvironment } from '../src/config/remoteEnvironments.js';
+import { withCurrentTrafficAnswer } from './current-traffic-answer.mjs';
 
-const currentStreetSpeedAnswers = new Map([
-  ['594dad5d0c2f9df0a2fd470a943d2f4edab8c8e1f13c8135e26a97a8776023b8', '30km/h.'],
-  ['6aff279a6911a30904afa375535023a3e874deb12c3c1e7beb9bae7abcb68ba4', '30km/h'],
-]);
 const streetSpeedSource = 'https://www.gob.pe/26617-nuevos-limites-de-velocidad-en-zonas-urbanas-a-nivel-nacional';
 
-function withCurrentTrafficAnswer(question) {
-  const correctAnswer = currentStreetSpeedAnswers.get(question.id);
-  return !correctAnswer || correctAnswer === question.correctAnswer
-    ? question
-    : { ...question, correctAnswer, historicalAnswer: question.correctAnswer };
-}
+const subjects = JSON.parse(readFileSync(new URL('./seo-question-subjects.json', import.meta.url), 'utf8'));
 
 const categoryQuestionBank = JSON.parse(
   readFileSync(new URL('./seo-category-question-bank.json', import.meta.url), 'utf8'),
@@ -34,7 +27,10 @@ const brandName = 'Simulador MTC';
 const disclaimer = 'Plataforma educativa independiente. No afiliada al Ministerio de Transportes y Comunicaciones.';
 const officialMtcSource = 'https://www.gob.pe/institucion/mtc/informes-publicaciones/1928110-examen-de-conocimientos-para-postulantes-a-licencias-de-conducir';
 const contentPublished = '2026-06-05';
-const contentLastModified = '2026-08-29';
+const contentUpdate = '2026-12-15';
+const homeTitle = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<title>Simulador MTC (20\d{2}):/);
+if (!homeTitle) throw new Error('Revisa la edición del simulador en el título de portada.');
+const edition = homeTitle[1];
 // ponytail: update this only after a real editorial review; builds must not fake freshness.
 const contentLastReviewed = '2026-08-29';
 const contentLastReviewedLabel = '29 de agosto de 2026';
@@ -58,13 +54,11 @@ function registrationHref({ category, next } = {}) {
   return `/#register${query ? `?${query}` : ''}`;
 }
 
-function fitSeoTitle(title, maxLength = 60) {
-  const value = String(title).trim();
-  if (value.length <= maxLength) return value;
-  const candidate = value.slice(0, maxLength - 1);
-  const boundary = candidate.lastIndexOf(' ');
-  const end = boundary >= Math.floor(maxLength * 0.65) ? boundary : maxLength - 1;
-  return `${candidate.slice(0, end).replace(/[,:;—-]+$/u, '')}…`;
+function modifiedOn(page) {
+  if (page.categorySlug || page.topicSlug || page.questionDirectory ||
+      ['/reglas-de-transito-peru', '/senales-de-transito'].includes(page.primaryCta) ||
+      ['preguntas-mtc-semaforo', 'prioridad-de-paso-examen-mtc'].includes(page.slug)) return contentUpdate;
+  return contentLastReviewed;
 }
 
 const indexableSpaPages = [
@@ -149,6 +143,7 @@ const officialSources = [
 const categories = [
   {
     code: 'A-I', slug: 'a1', common: 'A1', categoryId: 25, pdf: 'balotario_A-I.pdf', exam: 'licencia A-I',
+    examples: ['947368361b', 'bfa63fea23', 'a9a087edc0'],
     vehicle: 'autos y camionetas de uso particular',
     scope: 'Autoriza vehículos M1 y M2 de uso particular, vehículos de mercancías N1 y un acoplado O1.',
     focus: 'Señales, semáforos, prioridad de paso, marcas en el pavimento, adelantamiento y conducción segura de vehículos particulares.',
@@ -156,6 +151,7 @@ const categories = [
   },
   {
     code: 'A-IIA', slug: 'a2a', common: 'A2A', categoryId: 16, pdf: 'balotario_A-IIA.pdf', exam: 'licencia A-IIA',
+    examples: ['4837045217', '2a7f2e10c1', '81c7a96506'],
     vehicle: 'taxis, transporte turístico y vehículos de emergencia',
     scope: 'Autoriza vehículos M1 destinados al transporte especial de pasajeros e incluye los permisos de A-I.',
     focus: 'Materias generales y reglas específicas de transporte especial, servicio de taxi, seguridad del pasajero y documentación.',
@@ -163,6 +159,7 @@ const categories = [
   },
   {
     code: 'A-IIB', slug: 'a2b', common: 'A2B', categoryId: 17, pdf: 'balotario_A-IIB.pdf', exam: 'licencia A-IIB',
+    examples: ['3478c98678', '2dbfa8dce3', 'a61e4b37eb'],
     vehicle: 'microbuses, minibuses y camiones medianos',
     scope: 'Autoriza vehículos M2 y M3 de hasta 6 toneladas y vehículos de mercancías N2 con remolques O1 u O2; incluye A-I y A-IIA.',
     focus: 'Transporte de personas y mercancías, pesos y categorías vehiculares, seguridad de pasajeros, documentos y materias generales.',
@@ -170,6 +167,7 @@ const categories = [
   },
   {
     code: 'A-IIIA', slug: 'a3a', common: 'A3A', categoryId: 18, pdf: 'balotario_A-IIIA.pdf', exam: 'licencia A-IIIA',
+    examples: ['3e7326725b', '8e95de6072', 'efc9db62dc'],
     vehicle: 'ómnibus urbanos, interurbanos y articulados',
     scope: 'Autoriza vehículos M3 de más de 6 toneladas para transporte de personas e incluye A-I, A-IIA y A-IIB.',
     focus: 'Transporte pesado de pasajeros, obligaciones del conductor profesional, seguridad, operación del vehículo y materias generales.',
@@ -177,6 +175,7 @@ const categories = [
   },
   {
     code: 'A-IIIB', slug: 'a3b', common: 'A3B', categoryId: 19, pdf: 'balotario_A-IIIB.pdf', exam: 'licencia A-IIIB',
+    examples: ['4d7eace1ad', '412b915c73', '0428d97e02'],
     vehicle: 'camiones, remolcadores y volquetes',
     scope: 'Autoriza vehículos N3 para mercancías con uno o más vehículos acoplados de categoría O; incluye A-I, A-IIA y A-IIB.',
     focus: 'Carga pesada, acoplados, pesos y dimensiones, seguridad operativa, inspección del vehículo y materias generales.',
@@ -184,6 +183,7 @@ const categories = [
   },
   {
     code: 'A-IIIC', slug: 'a3c', common: 'A3C', categoryId: 20, pdf: 'balotario_A-IIIC.pdf', exam: 'licencia A-IIIC',
+    examples: ['e3eae091a5', '206e2c21ab', 'aef7897311'],
     vehicle: 'ómnibus y vehículos de carga pesada',
     scope: 'Combina las autorizaciones A-IIIA y A-IIIB para transporte pesado de personas y mercancías e incluye las categorías anteriores de clase A.',
     focus: 'Normas de ómnibus y carga pesada, seguridad de pasajeros y mercancías, categorías vehiculares y responsabilidades profesionales.',
@@ -191,6 +191,7 @@ const categories = [
   },
   {
     code: 'B-IIA', slug: 'b2a', common: 'B2A', categoryId: 22, pdf: 'balotario_B-IIA.pdf', exam: 'licencia B-IIA',
+    examples: ['fb9f23f7aa', '16d496ebf1', '1e03bb513b'],
     vehicle: 'bicimotos de categorías L1 y L2',
     scope: 'Autoriza bicimotos L1 y L2 para transporte particular de pasajeros o transporte de mercancías.',
     focus: 'Reglas para vehículos menores, casco y elementos de seguridad, circulación, documentos y materias generales de tránsito.',
@@ -198,6 +199,7 @@ const categories = [
   },
   {
     code: 'B-IIB', slug: 'b2b', common: 'B2B', categoryId: 23, pdf: 'balotario_B-IIB.pdf', exam: 'licencia B-IIB',
+    examples: ['2266f8c17c', 'dddaef5c37', '9877019181'],
     vehicle: 'motocicletas y motocicletas con sidecar',
     scope: 'Autoriza vehículos L3 y L4 para uso particular e incluye los permisos de B-IIA.',
     focus: 'Seguridad en motocicleta, casco, posición en la vía, maniobras, mantenimiento básico y normas para vehículos menores.',
@@ -205,6 +207,7 @@ const categories = [
   },
   {
     code: 'B-IIC', slug: 'b2c', common: 'B2C', categoryId: 24, pdf: 'balotario_B-IIC.pdf', exam: 'licencia B-IIC',
+    examples: ['024e14c8ef', 'b75424a0fa', 'd6a93b0e82'],
     vehicle: 'mototaxis y trimotos de pasajeros o mercancías',
     scope: 'Autoriza vehículos L5 para transporte público especial de pasajeros y mercancías e incluye B-IIA y B-IIB.',
     focus: 'Servicio público en vehículos menores, seguridad del pasajero, documentos, obligaciones del conductor y reglas para unidades L5.',
@@ -451,7 +454,7 @@ const articlePages = [
   {
     type: 'Article',
     slug: 'preguntas-mtc-semaforo',
-    title: 'Preguntas MTC sobre semaforo: rojo, ambar, verde e intermitente',
+    title: 'Preguntas MTC sobre semáforos y luces intermitentes',
     description: 'Repasa preguntas MTC sobre semaforos, luz ambar, luz roja, luz verde y conducta segura en intersecciones.',
     h1: 'Preguntas MTC sobre semaforo',
     intro: 'Las preguntas de semaforo suelen parecer faciles, pero fallan cuando la opcion incluye condiciones como interseccion, velocidad, ubicacion o seguridad.',
@@ -472,7 +475,7 @@ const articlePages = [
   {
     type: 'Article',
     slug: 'prioridad-de-paso-examen-mtc',
-    title: 'Prioridad de paso en el examen MTC: reglas para no confundirte',
+    title: 'Prioridad de paso en el examen MTC: cruces y peatones',
     description: 'Aprende como responder preguntas MTC sobre prioridad de paso, intersecciones, peatones y preferencia vehicular.',
     h1: 'Prioridad de paso en el examen MTC',
     intro: 'La prioridad de paso evalua si sabes evitar conflictos en intersecciones y zonas de cruce. La respuesta correcta suele proteger al usuario mas vulnerable y respetar la senalizacion.',
@@ -627,8 +630,8 @@ const manualQuestionPages = [
     description: 'Conoce qué significa la luz ámbar del semáforo según la pregunta 6 del balotario MTC A-I y practica sus cuatro alternativas.',
     h1: '¿Qué significa la luz ámbar del semáforo?',
     intro: 'Debes detenerte antes de ingresar a la intersección si tu velocidad y ubicación lo permiten. Si ya no es posible detenerte con seguridad, cruza y despeja la intersección.',
-    primaryCta: registrationHref({ category: 25, next: '/simulacro/25?mode=quick&strategy=random' }),
-    ctaText: 'Practicar preguntas A1',
+    primaryCta: '/practica-invitado/25',
+    ctaText: 'Probar 5 preguntas sin cuenta',
     keywords: ['luz ámbar semáforo mtc', 'pregunta semáforo amarillo mtc', 'balotario mtc a1 pregunta 6'],
     question: {
       number: 6,
@@ -661,8 +664,8 @@ const manualQuestionPages = [
     description: 'Aprende qué indica una flecha verde del semáforo según la pregunta 8 del balotario MTC A-I y evita una respuesta incompleta.',
     h1: '¿Qué indica una flecha verde en un semáforo?',
     intro: 'Puedes continuar con precaución únicamente en la dirección de la flecha y desde el carril que esa flecha controla.',
-    primaryCta: registrationHref({ category: 25, next: '/simulacro/25?mode=quick&strategy=random' }),
-    ctaText: 'Practicar preguntas A1',
+    primaryCta: '/practica-invitado/25',
+    ctaText: 'Probar 5 preguntas sin cuenta',
     keywords: ['flecha verde semáforo mtc', 'qué indica flecha verde semáforo', 'balotario mtc a1 pregunta 8'],
     question: {
       number: 8,
@@ -695,8 +698,8 @@ const manualQuestionPages = [
     description: 'Conoce cuándo se puede cruzar una línea central amarilla discontinua según la pregunta 5 del balotario MTC A-I.',
     h1: '¿Qué significa una línea amarilla central discontinua?',
     intro: 'Está permitido cruzar al otro carril para adelantar únicamente cuando sea seguro hacerlo.',
-    primaryCta: registrationHref({ category: 25, next: '/simulacro/25?mode=quick&strategy=random' }),
-    ctaText: 'Practicar preguntas A1',
+    primaryCta: '/practica-invitado/25',
+    ctaText: 'Probar 5 preguntas sin cuenta',
     keywords: ['línea amarilla discontinua mtc', 'adelantamiento línea discontinua', 'balotario mtc a1 pregunta 5'],
     question: {
       number: 5,
@@ -729,8 +732,8 @@ const manualQuestionPages = [
     description: 'Aprende qué prohíbe la señal R-6 según la pregunta 3 del balotario MTC A-I y si también impide realizar un giro en U.',
     h1: '¿Qué significa la señal R-6?',
     intro: 'La señal R-6 prohíbe voltear a la izquierda y, por lo tanto, también prohíbe realizar un giro en U.',
-    primaryCta: registrationHref({ category: 25, next: '/simulacro/25?mode=quick&strategy=random' }),
-    ctaText: 'Practicar preguntas A1',
+    primaryCta: '/practica-invitado/25',
+    ctaText: 'Probar 5 preguntas sin cuenta',
     keywords: ['señal R-6 MTC', 'prohibido voltear izquierda giro en U', 'balotario mtc a1 pregunta 3'],
     question: {
       number: 3,
@@ -759,7 +762,8 @@ const manualQuestionPages = [
 
 const generatedQuestionPages = questionPageBank.pages.map((entry) => {
   const primaryCategory = categories.find((category) => entry.categorySlugs.includes(category.slug)) || categories[0];
-  const simulatorDestination = `/simulacro/${primaryCategory.categoryId}?mode=quick&strategy=random`;
+  const subject = subjects[entry.id];
+  if (!subject || subject.length > 54) throw new Error(`Revisa el título de ${entry.id}`);
   const heroImage = entry.variants
     .flatMap((variant) => [
       ...variant.questionMedia,
@@ -767,26 +771,28 @@ const generatedQuestionPages = questionPageBank.pages.map((entry) => {
     ])[0] || null;
   const categoryLabel = entry.categories.join(', ');
   const questionVariants = entry.variants.map(withCurrentTrafficAnswer);
-  const hasCurrentRule = questionVariants.some((variant) => variant.historicalAnswer);
-  const intro = hasCurrentRule
-    ? 'El límite vigente es de 30 km/h. El PDF del balotario conserva la clave anterior de 40 km/h.'
-    : entry.intro;
-  const sourceReferences = questionVariants.flatMap((variant) => variant.sources);
-  const sourceSummary = [...new Map(sourceReferences.map((source) => [
-    `${source.code}-${source.number}-${source.page}`,
-    `${source.code}, pregunta ${source.number}, página ${source.page}`,
-  ])).values()].join('; ');
+  const source = questionVariants.flatMap((variant) => variant.sources).find((item) => item.code === primaryCategory.code);
+  const answers = new Set(questionVariants.map((variant) => variant.correctAnswer));
+  const singleAnswer = answers.size === 1 ? questionVariants[0].correctAnswer : null;
+  const reference = `Balotario ${source.code} · Pregunta ${source.number}`;
+  const suffix = subject.endsWith('?') ? '' : '.';
 
   return {
     type: 'Quiz',
+    id: entry.id,
     slug: entry.slug,
     categorySlug: primaryCategory.slug,
-    title: entry.title,
-    description: entry.description,
+    title: subject.length <= 44 ? `${subject} | Simulador MTC`
+      : subject.length <= 47 ? `${subject} | Examen MTC` : subject,
+    description: `${subject}${suffix} Revisa las alternativas y la respuesta de la pregunta ${source.number} del balotario ${source.code}, página ${source.page}.`,
+    subject,
+    reference,
     h1: entry.h1,
-    intro,
-    primaryCta: registrationHref({ category: primaryCategory.categoryId, next: simulatorDestination }),
-    ctaText: `Practicar ${primaryCategory.common}`,
+    singleAnswer,
+    reviewedRule: questionVariants.some((variant) => variant.historicalAnswer) || entry.id === 'd8a40daa24',
+    intro: singleAnswer || 'La respuesta varía según la versión. Busca tu categoría y comprueba las alternativas en el PDF.',
+    primaryCta: `/practica-invitado/${primaryCategory.categoryId}`,
+    ctaText: 'Probar 5 preguntas sin cuenta',
     secondaryCta: `/mtc-official/${primaryCategory.pdf}`,
     secondaryCtaText: `Abrir balotario ${primaryCategory.code}`,
     keywords: [entry.h1, `pregunta examen MTC ${primaryCategory.common}`, `balotario ${categoryLabel}`, entry.topic],
@@ -795,37 +801,30 @@ const generatedQuestionPages = questionPageBank.pages.map((entry) => {
     questionVariants,
     questionCategories: entry.categories,
     heroImage,
-    sections: [
-      [hasCurrentRule ? 'Respuesta según la norma vigente' : 'Respuesta indicada en el balotario', intro],
-      ['Categorías donde aparece', `Esta pregunta se encuentra en los balotarios ${categoryLabel}. Revisa la versión de tu licencia antes de memorizar una alternativa.`],
-      ['Ubicación verificable', `Referencias conservadas desde los PDF publicados: ${sourceSummary}.`],
-    ],
-    faqs: [
-      ['Cuál es la respuesta correcta?', intro],
-      ['En qué categorías aparece esta pregunta?', `Aparece en ${categoryLabel}.`],
-      ['Dónde puedo comprobar el texto completo?', 'En los PDF del MTC enlazados junto a cada versión de la pregunta.'],
-    ],
+    sections: [],
+    faqs: [],
   };
 });
 
 const questionPages = [...manualQuestionPages, ...generatedQuestionPages];
+const byTopic = new Map(topicQuestionBank.topics.map(({ slug }) => [
+  slug, generatedQuestionPages.filter((question) => question.topicSlug === slug)
+    .sort((a, b) => a.subject.localeCompare(b.subject, 'es')),
+]));
+
 const questionDirectoryPage = {
   slug: 'preguntas-mtc',
   title: 'Preguntas MTC por tema y categoría | Respuestas',
-  description: 'Busca preguntas MTC por tema o licencia y abre cada enunciado con alternativas, respuesta explicada y referencia al balotario oficial.',
+  description: `Consulta ${generatedQuestionPages.length} preguntas MTC con respuestas por tema y categoría. Revisa señales de tránsito, alternativas y la página de cada balotario.`,
   h1: 'Directorio de preguntas MTC por tema y categoría',
-  intro: `Usa este directorio para encontrar ${generatedQuestionPages.length} enunciados exactos. Cada enlace abre alternativas, respuesta y ubicación en los balotarios publicados por el MTC.`,
-  primaryCta: '/',
-  ctaText: 'Practicar en el simulador',
-  secondaryCta: '/fuentes-mtc',
-  secondaryCtaText: 'Revisar fuentes',
+  intro: 'Elige un tema para ir a sus preguntas o una licencia para probar cinco sin registrarte.',
+  primaryCta: '#directorio-preguntas',
+  ctaText: 'Buscar por tema',
+  secondaryCta: '#practicar-licencia',
+  secondaryCtaText: 'Practicar por licencia',
   keywords: ['preguntas examen MTC', 'balotario MTC con respuestas', 'preguntas MTC por categoría', 'respuestas examen de manejo'],
   questionDirectory: true,
-  sections: [
-    ['Directorio, no simulacro', 'Esta página sirve para localizar una pregunta por tema. Para practicar una licencia completa, abre el simulador de esa categoría.'],
-    ['Respuesta verificable', 'La respuesta se conserva desde el balotario y muestra su número, página y categoría de origen.'],
-    ['Imágenes reales', 'Cuando la pregunta depende de una señal o gráfico, la página incluye el recurso extraído y verificado contra el PDF.'],
-  ],
+  sections: [],
   faqs: [
     ['Las preguntas están separadas por categoría?', 'Sí. Cada respuesta indica en qué balotarios aparece y permite abrir la práctica correspondiente.'],
     ['Las preguntas con imágenes muestran el gráfico?', 'Sí. Las páginas visuales conservan las imágenes extraídas de los PDF y su proporción original.'],
@@ -966,27 +965,28 @@ function renderQuestionMedia(mediaItems, alt, className = '') {
 
 function renderCurrentRule(question) {
   if (!question.historicalAnswer) return '';
+  const avenue = question.historicalAnswer.startsWith('60');
   return `
-                  <p class="current-rule">El PDF del balotario marca 40 km/h como clave histórica. El límite de 30 km/h rige desde el 18 de julio de 2022 (<a href="${streetSpeedSource}">artículo 162.a.1 del Reglamento Nacional de Tránsito, modificado por el D. S. 025-2021-MTC</a>).</p>`;
+                  <p class="current-rule">El PDF conserva la clave histórica de ${avenue ? '60' : '40'} km/h. ${avenue ? 'Se actualizó la alternativa C para reflejar el límite vigente.' : 'La clave cambió.'} Consulta el <a href="${streetSpeedSource}">artículo 162.a.${avenue ? 2 : 1} del Reglamento Nacional de Tránsito, modificado por el D. S. 025-2021-MTC</a>.</p>`;
 }
 
 function renderQuestionVariants(page) {
   if (!page.questionVariants?.length) return '';
   const sourceDescription = page.questionVariants.some((variant) => variant.historicalAnswer)
-    ? 'El enunciado y las alternativas se conservan desde los balotarios. La respuesta sigue la norma vigente.'
-    : 'Selecciona la versión de tu categoría. El texto, las imágenes y la alternativa correcta se conservan desde el balotario correspondiente.';
+    ? 'La respuesta se actualizó conforme a la norma vigente. Compara la clave histórica con la fuente enlazada.'
+    : page.questionVariants.length === 1 ? '' : 'Busca la versión de tu categoría antes de comparar las alternativas.';
 
   return `<section class="quiz-section" aria-labelledby="pregunta-oficial">
         <div class="wrap">
           <h2 id="pregunta-oficial">Alternativas, respuesta y fuente</h2>
-          <p class="section-intro">${sourceDescription}</p>
+          ${sourceDescription ? `<p class="section-intro">${sourceDescription}</p>` : ''}
           <div class="variant-list">
             ${page.questionVariants.map((variant, variantIndex) => {
               const sourceLinks = variant.sources.map((source) => `<a href="/mtc-official/${source.pdf}#page=${source.page}">${escapeHtml(source.code)} · pregunta ${source.number} · página ${source.page}</a>`).join('');
               return `<article class="quiz-panel question-variant" aria-labelledby="version-${variantIndex + 1}">
                 <p class="quiz-source">Versión del balotario</p>
                 <h3 id="version-${variantIndex + 1}">${escapeHtml(variant.categories.join(', '))}</h3>
-                <p class="question-text">${escapeRawHtml(variant.text)}</p>
+                ${variant.text !== page.h1 ? `<p class="question-text">${escapeRawHtml(variant.text)}</p>` : ''}
                 ${renderQuestionMedia(variant.questionMedia, `Imagen oficial para: ${variant.text}`)}
                 <h4>Opciones de respuesta</h4>
                 <ol class="quiz-options">
@@ -1000,7 +1000,7 @@ function renderQuestionVariants(page) {
                 </ol>
                 <div class="quiz-answer">
                   <strong>${variant.historicalAnswer ? 'Respuesta vigente' : 'Respuesta correcta'}</strong>
-                  <p>${escapeRawHtml(variant.correctAnswer)}</p>${renderCurrentRule(variant)}
+                  <p>${page.singleAnswer ? `Alternativa ${variant.options.find((option) => option.isCorrect).label}` : escapeRawHtml(variant.correctAnswer)}</p>${renderCurrentRule(variant)}
                   ${variant.fundamento ? `<p><strong>Fundamento indicado en el balotario:</strong> ${escapeRawHtml(variant.fundamento)}</p>` : ''}
                 </div>
                 <div class="source-pills" aria-label="Ubicación en los PDF">${sourceLinks}</div>
@@ -1040,7 +1040,7 @@ function renderCategorySamples(page) {
   return `<section class="sample-section" aria-labelledby="preguntas-${page.categorySlug}">
         <div class="wrap">
           <h2 id="preguntas-${page.categorySlug}">${page.sampleQuestions.length} preguntas completas del balotario ${escapeHtml(page.sampleSourceCode)}</h2>
-          <p class="section-intro">Selección de la licencia elegida, sin recortes ni preguntas que dependan de imágenes. Cada respuesta conserva su referencia al PDF correspondiente.</p>
+          <p class="section-intro">Selección sin preguntas que dependan de imágenes. Consulta el número y la página del PDF. Las correcciones normativas se indican junto a la respuesta.</p>
           <div class="sample-list">
             ${page.sampleQuestions.map((question, index) => `<article class="sample-question" id="pregunta-${page.categorySlug}-${index + 1}">
               <p class="quiz-source">Balotario ${escapeHtml(page.sampleSourceCode)} · pregunta ${question.number} · página ${question.sourcePage}</p>
@@ -1112,35 +1112,20 @@ function renderStaticAnalyticsScript() {
     const params = new URLSearchParams(location.search);
     sensitiveParams.forEach((key) => params.delete(key));
     const search = params.toString();
-    let referrer = null;
-    try {
-      const referrerUrl = new URL(document.referrer);
-      sensitiveParams.forEach((key) => referrerUrl.searchParams.delete(key));
-      referrer = referrerUrl.toString();
-    } catch {}
-    const visitorKey = 'simuladormtc:visitorId';
-    let visitorId;
-    try {
-      visitorId = localStorage.getItem(visitorKey);
-      if (!visitorId) {
-        visitorId = typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : 'visitor-' + Date.now() + '-' + Math.random().toString(16).slice(2);
-        localStorage.setItem(visitorKey, visitorId);
-      }
-    } catch {
-      visitorId = 'visitor-' + Date.now() + '-' + Math.random().toString(16).slice(2);
-    }
+    ${entryMetadata.toString()}
+    ${referrerOrigin.toString()}
+    ${getVisitorId.toString()}
 
     fetch(apiBaseUrl + '/analytics/event', {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify({
         type: 'page_view',
-        visitorId,
+        visitorId: getVisitorId(),
         path: location.pathname + (search ? '?' + search : ''),
         title: document.title,
-        referrer,
+        referrer: referrerOrigin(document.referrer),
+        metadata: entryMetadata(true),
       }),
       credentials: 'omit',
       keepalive: true,
@@ -1159,7 +1144,9 @@ function sourcesForPage(page) {
   if (['fuentes-mtc', 'metodologia-simulador-mtc', 'materiales'].includes(page.slug)) {
     officialSources.forEach((source) => sourceIds.add(source.id));
   }
-  return officialSources.filter((source) => sourceIds.has(source.id));
+  const sources = officialSources.filter((source) => sourceIds.has(source.id));
+  if (page.reviewedRule) sources.push({ name: 'Límites de velocidad en zonas urbanas', publisher: 'MTC', url: streetSpeedSource, note: 'D. S. 025-2021-MTC.' });
+  return sources;
 }
 
 function renderSources(page) {
@@ -1227,6 +1214,7 @@ function renderGuideLinks(page) {
 }
 
 function renderTopicLinks(page) {
+  if (page.questionVariants) return '';
   if (!(page.topicSlug || page.slug === 'examen-mtc-preguntas')) return '';
   return topicPages.map((topic) => `
             <a class="${page.slug === topic.slug ? 'active' : ''}" href="/${topic.slug}">
@@ -1237,28 +1225,34 @@ function renderTopicLinks(page) {
 
 function relatedQuestionsFor(page) {
   if (page.questionDirectory) return [];
+  if (page.questionVariants) {
+    // Los dos vecinos garantizan enlaces de entrada incluso a las preguntas menos frecuentes.
+    const group = byTopic.get(page.topicSlug);
+    const index = group.indexOf(page);
+    const neighbor = (step) => group[(index + step + group.length) % group.length];
+    const words = new Set(page.subject.toLowerCase().match(/\p{L}{4,}/gu));
+    const matches = group.filter((item) => item !== page)
+      .map((item) => ({
+        item,
+        common: item.subject.toLowerCase().split(/\P{L}+/u).filter((word) => words.has(word)).length,
+      }))
+      .filter(({ common }) => common)
+      .sort((a, b) => b.common - a.common)
+      .map(({ item }) => item);
+    return [...new Set([neighbor(-1), neighbor(1), ...matches, neighbor(-2), neighbor(2)])].slice(0, 4);
+  }
   if (page.type === 'Quiz') {
-    const pageCategories = new Set(page.questionCategories || (page.categorySlug ? [categories.find((category) => category.slug === page.categorySlug)?.code] : []));
-    return questionPages
-      .filter((question) => question.slug !== page.slug)
-      .map((question) => {
-        const questionCategories = question.questionCategories || (question.categorySlug ? [categories.find((category) => category.slug === question.categorySlug)?.code] : []);
-        const sharedCategories = questionCategories.filter((category) => pageCategories.has(category)).length;
-        const sharedTopic = page.topicName && question.topicName && page.topicName === question.topicName ? 3 : 0;
-        return { question, score: sharedTopic + sharedCategories };
-      })
-      .sort((left, right) => right.score - left.score || left.question.slug.localeCompare(right.question.slug))
-      .slice(0, 4)
-      .map(({ question }) => question);
+    return byTopic.get('preguntas-reglamento-transito-mtc').filter((item) => item.categorySlug === page.categorySlug).slice(0, 4);
   }
   if (page.topicSlug) {
-    const topicQuestions = generatedQuestionPages.filter((question) => question.topicSlug === page.topicSlug);
-    if (topicQuestions.length) return topicQuestions.slice(0, 20);
+    return byTopic.get(page.topicSlug).slice(0, 20);
   }
   if (page.categorySlug) {
-    const categoryCode = categories.find((category) => category.slug === page.categorySlug)?.code;
-    const categoryQuestions = generatedQuestionPages.filter((question) => question.questionCategories.includes(categoryCode));
-    if (categoryQuestions.length) return categoryQuestions.slice(0, 16);
+    const category = categories.find((item) => item.slug === page.categorySlug);
+    return generatedQuestionPages
+      .filter((item) => item.questionCategories.includes(category.code) && !category.examples.includes(item.id))
+      .sort((a, b) => a.questionCategories.length - b.questionCategories.length)
+      .slice(0, 8);
   }
   if (/pregunta|senal|semaforo|adelantamiento/.test(page.slug)) {
     return questionPages.slice(0, 12);
@@ -1269,25 +1263,57 @@ function relatedQuestionsFor(page) {
 function renderQuestionLinks(page) {
   return relatedQuestionsFor(page).map((question) => `
             <a href="/${question.slug}">
-              <strong>${escapeHtml(question.h1)}</strong>
-              <span>${escapeHtml(question.intro)}</span>
+              <strong>${escapeRawHtml(question.subject || question.h1)}</strong>
+              <span>${escapeHtml(question.subject ? question.questionCategories.join(', ') : question.intro)}</span>
             </a>`).join('');
+}
+
+function categoryExamples(page, category) {
+  if (!category || page.type === 'Quiz') return '';
+  const pdf = !page.sampleQuestions;
+  return `<section>
+        <div class="wrap">
+          <h2>${pdf ? 'Dónde encontrar cada pregunta en el PDF' : `Ejemplos para practicar ${category.common}`}</h2>
+          <div class="topic-strip">
+            ${category.examples.map((id) => {
+              const item = generatedQuestionPages.find((question) => question.id === id);
+              const source = item.questionVariants.flatMap((variant) => variant.sources).find((ref) => ref.code === category.code);
+              return `<a href="/${item.slug}">
+                <strong>${escapeRawHtml(item.subject)}</strong>
+                <span>${category.code} · Pregunta ${source.number} · Página ${source.page}</span>
+              </a>`;
+            }).join('')}
+          </div>
+          <p><a href="/${pdf ? 'simulador' : 'balotario'}-mtc-${category.slug}">${pdf ? `Ver las 40 preguntas de práctica ${category.common}` : `Consultar el balotario ${category.code} en PDF`}</a></p>
+        </div>
+      </section>`;
 }
 
 function renderQuestionDirectory(page) {
   if (!page.questionDirectory) return '';
   const groups = topicPages.map((topic) => ({
     topic,
-    questions: generatedQuestionPages.filter((question) => question.topicSlug === topic.slug),
+    questions: byTopic.get(topic.slug),
   })).filter((group) => group.questions.length);
 
-  return `<section aria-labelledby="directorio-preguntas">
+  return `<section aria-labelledby="practicar-licencia">
+        <div class="wrap">
+          <h2 id="practicar-licencia">Practicar cinco preguntas sin registro</h2>
+          <div class="category-strip">
+            ${categories.map(({ categoryId, common, code }) => `<a href="/practica-invitado/${categoryId}"><strong>${common}</strong><span>${code}</span></a>`).join('')}
+          </div>
+        </div>
+      </section>
+      <section aria-labelledby="directorio-preguntas">
         <div class="wrap">
           <h2 id="directorio-preguntas">Buscar una pregunta por tema</h2>
-          <p class="section-intro">Abre el enunciado que deseas consultar. La respuesta y la referencia aparecen en la misma página.</p>
+          <nav class="topic-strip" aria-label="Ir al tema">
+            ${groups.map(({ topic, questions }) => `<a href="#${topic.slug}">${escapeHtml(topic.topicName)} (${questions.length})</a>`).join('')}
+          </nav>
           <div class="question-directory">
-            ${groups.map(({ topic, questions }) => `<details open>
+            ${groups.map(({ topic, questions }) => `<details id="${topic.slug}" open>
               <summary>${escapeHtml(topic.topicName)} <span>${questions.length}</span></summary>
+              <a href="/${topic.slug}">Repasar este tema con respuestas</a>
               <ul>
                 ${questions.map((question) => `<li><a href="/${question.slug}">${escapeRawHtml(question.h1)}</a></li>`).join('')}
               </ul>
@@ -1301,9 +1327,9 @@ function shouldShowCategories(page) {
   return Boolean(page.categorySlug) || ['fuentes-mtc', 'balotario-mtc-pdf', 'materiales'].includes(page.slug);
 }
 
-function renderHtml(sourcePage) {
-  const page = { ...sourcePage, title: fitSeoTitle(sourcePage.title) };
+function renderHtml(page) {
   const canonical = pageUrl(page.slug);
+  const reviewLabel = page.reviewedRule ? '15 de diciembre de 2026' : contentLastReviewedLabel;
   const pageSources = sourcesForPage(page);
   const schemaQuestions = page.question ? [page.question] : page.questionVariants || page.sampleQuestions || page.topicQuestions || [];
   const primaryImageUrl = page.heroImage?.url ? `${siteUrl}${page.heroImage.url}` : `${siteUrl}/og-simulador-mtc.png`;
@@ -1348,7 +1374,7 @@ function renderHtml(sourcePage) {
     image: page.heroImage ? { '@id': primaryImageId } : primaryImageUrl,
     inLanguage: 'es-PE',
     datePublished: contentPublished,
-    dateModified: contentLastModified,
+    dateModified: modifiedOn(page),
     learningResourceType: page.type === 'Article' ? 'Guía de estudio' : page.topicQuestions ? 'Banco temático de preguntas' : page.type === 'Quiz' ? 'Pregunta explicada' : 'Práctica educativa',
     educationalUse: ['autoestudio', 'práctica'],
     educationalAlignment: {
@@ -1408,8 +1434,8 @@ function renderHtml(sourcePage) {
     url: canonical,
     inLanguage: 'es-PE',
     datePublished: contentPublished,
-    dateModified: contentLastModified,
-    lastReviewed: contentLastReviewed,
+    dateModified: modifiedOn(page),
+    lastReviewed: page.reviewedRule ? contentUpdate : contentLastReviewed,
     isPartOf: { '@id': websiteId },
     publisher: { '@id': organizationId },
     reviewedBy: { '@id': organizationId },
@@ -1467,7 +1493,7 @@ function renderHtml(sourcePage) {
       ...(quizSchema ? [quizSchema] : []),
       ...(imageSchema ? [imageSchema] : []),
       ...(directorySchema ? [directorySchema] : []),
-      faqSchema,
+      ...(page.faqs.length ? [faqSchema] : []),
     ],
   };
   const pdfLinks = renderPdfLinks(page);
@@ -1566,8 +1592,9 @@ function renderHtml(sourcePage) {
       .source-pills { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
       .source-pills a { border:1px solid var(--line); border-radius:999px; padding:7px 10px; color:var(--brand); font-size:12px; font-weight:800; }
       .source-pills a:hover { border-color:var(--brand); background:#f2f7ff; }
+      #directorio-preguntas, #practicar-licencia { scroll-margin-top:90px; }
       .question-directory { display:grid; gap:12px; margin-top:18px; }
-      .question-directory details { padding:0; overflow:hidden; }
+      .question-directory details { scroll-margin-top:90px; padding:0; overflow:hidden; }
       .question-directory summary { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 18px; background:#f8fbff; }
       .question-directory summary span { color:var(--brand); }
       .question-directory ul { margin:0; padding:8px 18px 16px 42px; columns:2; column-gap:36px; }
@@ -1618,7 +1645,7 @@ function renderHtml(sourcePage) {
         nav a[href="/"] { display:none; }
         .logo, nav a, .source-list a, .source-pills a, .question-directory a, .footer a { display:inline-flex; align-items:center; min-height:44px; }
         nav a { min-width:44px; justify-content:center; }
-        .footer a, .notice a, .current-rule a { text-decoration:underline; text-underline-offset:3px; }
+        .footer a, .notice a, .reviewed a, .current-rule a { text-decoration:underline; text-underline-offset:3px; }
         section { padding:18px 0; }
         .hero { padding:0; }
         .hero-grid, .grid.three, .question-media-grid { grid-template-columns:minmax(0,1fr); }
@@ -1668,12 +1695,12 @@ function renderHtml(sourcePage) {
         <div class="wrap hero-grid">
           <div>
             <span class="eyebrow">Preparación para licencia de conducir en Perú</span>
-            <h1>${escapeHtml(page.h1)}</h1>
-            <p class="lead">${escapeHtml(page.description)}</p>${questionCategory ? `
-            <p class="mobile-source">Balotario ${questionCategory.code} · Pregunta ${questionNumber}</p>` : ''}
+            <h1>${escapeRawHtml(page.questionVariants ? page.h1 : normalizeSpanish(page.h1))}</h1>
+            <p class="lead">${escapeHtml(page.reference || page.description)}</p>${questionCategory ? `
+            <p class="mobile-source">${page.reference || `Balotario ${questionCategory.code} · Pregunta ${questionNumber}`}</p>` : ''}
             <div class="actions">
-              <a class="btn primary" href="${escapeHtml(page.primaryCta)}">${escapeHtml(page.ctaText)}</a>
-              <a class="btn secondary" href="${escapeHtml(secondaryCta)}">${escapeHtml(secondaryCtaText)}</a>
+              <a class="btn primary" href="${escapeRawHtml(page.primaryCta)}">${escapeHtml(page.ctaText)}</a>
+              <a class="btn secondary" href="${escapeRawHtml(secondaryCta)}">${escapeHtml(secondaryCtaText)}</a>
             </div>
             <p class="notice">${escapeHtml(disclaimer)}</p>
           </div>
@@ -1688,24 +1715,26 @@ function renderHtml(sourcePage) {
       </section>
       <section class="answer-section" aria-labelledby="respuesta-breve">
         <div class="wrap answer-panel">
-          <p class="answer-label">Respuesta breve</p>
-          <h2 id="respuesta-breve">Lo esencial</h2>
-          <p>${escapeHtml(page.intro)}</p>${questionCategory ? `
+          ${page.singleAnswer ? '' : '<p class="answer-label">Respuesta breve</p>'}
+          <h2 id="respuesta-breve">${page.singleAnswer ? (page.questionVariants.some((item) => item.historicalAnswer) ? 'Respuesta vigente' : 'Respuesta correcta') : 'Lo esencial'}</h2>
+          <p>${page.singleAnswer ? escapeRawHtml(page.intro) : escapeHtml(page.intro)}</p>${questionCategory ? `
           <div class="mobile-guest">
             <a class="btn primary" href="/practica-invitado/${questionCategory.categoryId}">Probar 5 preguntas sin cuenta</a>
-            <a class="btn secondary" href="${escapeHtml(secondaryCta)}">${escapeHtml(secondaryCtaText)}</a>
+            <a class="btn secondary" href="${escapeRawHtml(secondaryCta)}">${escapeHtml(secondaryCtaText)}</a>
           </div>` : ''}
-          <p class="reviewed">Revisión editorial: ${contentLastReviewedLabel}. Contrastado con publicaciones oficiales enlazadas en esta página.</p>
+          ${page.reviewedRule ? `<p class="reviewed">${page.id === 'd8a40daa24' ? 'El enunciado conserva el supuesto histórico de 60 km/h. Hoy el límite general en avenidas urbanas es de 50 km/h. ' : ''}Norma contrastada el ${reviewLabel}: <a href="${streetSpeedSource}">límites de velocidad del MTC</a>.</p>`
+    : `<p class="reviewed">Revisión editorial: ${reviewLabel}. Consulta las fuentes enlazadas.</p>`}
         </div>
       </section>
       ${renderQuestion(page)}
-      <section>
+      ${page.sections.length ? `<section>
         <div class="wrap">
           <div class="grid three">
             ${renderSections(page.sections)}
           </div>
         </div>
-      </section>
+      </section>` : ''}
+      ${categoryExamples(page, category)}
       ${renderCategorySamples(page)}
       ${renderTopicQuestions(page)}
       ${renderQuestionDirectory(page)}
@@ -1760,14 +1789,14 @@ function renderHtml(sourcePage) {
           </div>
         </div>
       </section>` : ''}
-      <section>
+      ${page.faqs.length ? `<section>
         <div class="wrap">
           <h2>Preguntas frecuentes</h2>
           <div class="grid">
             ${renderFaqs(page.faqs)}
           </div>
         </div>
-      </section>
+      </section>` : ''}
     </main>
     <footer class="footer">
       <div class="wrap">
@@ -1777,7 +1806,7 @@ function renderHtml(sourcePage) {
         <p><a href="/metodologia-simulador-mtc" style="color:#fff;">Cómo se prepara y revisa el contenido</a></p>
         <p><a href="/materiales" style="color:#fff;">Balotarios y materiales</a> · <a href="/contacto" style="color:#fff;">Contacto</a></p>
         <p><a href="${repositoryUrl}" rel="noopener noreferrer" style="color:#fff;">Código y documentación del proyecto en GitHub</a></p>
-        <p>Revisión editorial: ${contentLastReviewedLabel}. Verifica siempre la información vigente antes de rendir tu examen.</p>
+        <p>Verifica siempre la información vigente antes de rendir tu examen.</p>
       </div>
     </footer>
     ${renderStaticAnalytics()}
@@ -1790,10 +1819,12 @@ function simulatorPageFor(category) {
   return {
     slug: `simulador-mtc-${category.slug}`,
     categorySlug: category.slug,
-    title: `Simulador MTC ${category.common} 2026: 40 preguntas y balotario ${category.code}`,
-    description: `Entrena para ${category.common} con errores, preguntas nuevas y repaso; luego mide tu nivel con 40 preguntas en 40 minutos.`,
+    title: category.slug === 'b2c'
+      ? `Simulador MTC B2C ${edition}: 40 preguntas y balotario B-IIC`
+      : `Simulador MTC ${category.common} (${category.code}): 40 preguntas con respuestas`,
+    description: `Practica para ${category.common}: ${category.vehicle}. Prueba 5 preguntas sin cuenta o revisa las 40 con sus respuestas.`,
     h1: `Simulador MTC ${category.common} para ${category.exam}`,
-    intro: `Esta página corresponde únicamente a ${category.code}. Practica preguntas para ${category.vehicle}, revisa la explicación completa y usa el simulacro cronometrado para medir tu avance.`,
+    intro: `${category.advice} Para medir tu avance, el simulacro de ${category.code} dura 40 minutos. La meta es acertar 35 de 40.`,
     primaryCta: `/practica-invitado/${category.categoryId}`,
     ctaText: 'Probar 5 preguntas sin cuenta',
     secondaryCta: registrationHref({ category: category.categoryId, next: examDestination }),
@@ -1804,11 +1835,11 @@ function simulatorPageFor(category) {
     sections: [
       [`Qué vehículos cubre ${category.code}`, category.scope],
       [`Qué conviene reforzar en ${category.common}`, category.focus],
-      [`Cómo estudiar para ${category.code}`, `${category.advice} El entrenamiento combina errores, preguntas nuevas y repaso; el simulacro de medición tiene 40 preguntas y 40 minutos.`],
+      ['Cómo usar las preguntas', 'Intenta responder antes de leer la solución y comprueba en qué página del PDF aparece cada enunciado.'],
     ],
     faqs: [
       [`Que incluye el simulador MTC ${category.common}?`, `Incluye entrenamiento inteligente exclusivo de ${category.code}, preguntas completas, explicaciones, simulacro de 40 preguntas y acceso al balotario correspondiente.`],
-      [`Donde descargo el balotario ${category.code}?`, `Usa el botón “Abrir balotario ${category.code}” de esta página y contrasta cualquier cambio con la publicación oficial del MTC.`],
+      [`Donde descargo el balotario ${category.code}?`, `Abre el enlace al balotario ${category.code} en PDF y comprueba los cambios en la publicación oficial del MTC.`],
       [`Qué vehículos corresponden a ${category.code}?`, category.scope],
       ['La plataforma es oficial?', disclaimer],
     ],
@@ -1819,14 +1850,16 @@ function balotarioPageFor(category) {
   return {
     slug: `balotario-mtc-${category.slug}`,
     categorySlug: category.slug,
-    title: `Balotario MTC ${category.common} (${category.code}) en PDF y practica online`,
-    description: `Descarga el balotario MTC ${category.common} (${category.code}) y practica preguntas del examen de conocimientos con explicaciones.`,
+    title: category.slug === 'a1'
+      ? 'Balotario MTC A1 (A-I) en PDF para auto particular'
+      : `Balotario MTC ${category.common} (${category.code}) en PDF y práctica online`,
+    description: `Descarga el balotario MTC ${category.common} (${category.code}) para ${category.vehicle}. Busca preguntas por página y practica sin registro.`,
     h1: `Balotario MTC ${category.common} (${category.code})`,
     intro: `Este es el acceso al balotario de ${category.code}, la categoría que corresponde a ${category.vehicle}. Descarga el PDF completo y úsalo junto con la práctica filtrada para esa misma licencia.`,
     primaryCta: `/mtc-official/${category.pdf}`,
     ctaText: `Descargar PDF ${category.code}`,
-    secondaryCta: registrationHref({ category: category.categoryId, next: `/simulacro/${category.categoryId}?mode=adaptive&strategy=adaptive` }),
-    secondaryCtaText: `Practicar ${category.common}`,
+    secondaryCta: `/practica-invitado/${category.categoryId}`,
+    secondaryCtaText: `Probar 5 preguntas ${category.common}`,
     keywords: [`balotario mtc ${category.common}`, `balotario ${category.code}`, `preguntas mtc ${category.common}`, `pdf mtc ${category.common}`],
     sections: [
       [`Qué licencia estás preparando`, `${category.scope} Elige otra página si esa descripción no coincide con el vehículo para el que rendirás.`],
@@ -1842,6 +1875,9 @@ function balotarioPageFor(category) {
 }
 
 const topicSeoOverrides = {
+  'preguntas-licencias-conducir-mtc': { title: 'Licencias de conducir: 40 preguntas MTC con respuestas' },
+  'preguntas-reglamento-transito-mtc': { title: 'Tránsito y señales: 40 preguntas MTC con respuestas' },
+  'preguntas-reglamento-vehiculos-mtc': { title: 'Reglamento de vehículos: 40 preguntas MTC con respuestas' },
   'preguntas-placa-unica-mtc': {
     title: 'Preguntas de Placa Única de Rodaje | Respuestas MTC',
     description: 'Resuelve preguntas MTC sobre la Placa Única de Rodaje: entidad que la entrega, ubicación, vigencia, vehículos obligados y elementos permitidos.',
@@ -1893,12 +1929,12 @@ function topicPageFor(topic) {
     sections: [
       ...(seo.focus ? [seo.focus] : []),
       ['Selección verificable', `Esta página publica ${count} de ${topic.sourceQuestionCount} preguntas clasificadas en este tema. La selección se genera desde el banco deduplicado y conserva el texto de la fuente.`],
-      ['Cuatro alternativas completas', 'Cada pregunta incluye sus cuatro opciones y la respuesta marcada en el balotario. No se resumen los enunciados ni se completan textos por inferencia.'],
+      ['Cuatro alternativas completas', 'Compara las cuatro opciones. Si una norma cambió, revisa la nota que distingue la respuesta vigente de la clave histórica del PDF.'],
       ['Cómo aprovechar este bloque', 'Responde primero sin mirar la solución, comprueba la alternativa correcta y anota el fundamento normativo cuando esté disponible. Después mide tu nivel con un simulacro de 40 preguntas.'],
     ],
     faqs: [
       [`Las ${count} preguntas están completas?`, 'Sí. El generador exige enunciado, cuatro alternativas, una clave válida y ausencia de recursos visuales faltantes.'],
-      ['Se modificaron las preguntas para SEO?', 'No. El contenido de cada enunciado, alternativa y respuesta se conserva desde el banco deduplicado extraído de los balotarios.'],
+      ['Qué ocurre si cambia una norma?', 'Cuando hay una corrección normativa se identifica la respuesta actual y se enlaza su fuente.'],
       ['Dónde puedo comprobar la fuente?', 'En la publicación oficial del MTC enlazada en esta página y en los PDF de cada categoría.'],
     ],
   };
@@ -1944,22 +1980,22 @@ async function main() {
   }
 
   const coreSitemapUrls = [
-    { loc: siteUrl, lastmod: '2026-08-25', priority: '1.0', changefreq: 'daily' },
-    ...indexableSpaPages.map((page) => ({ loc: pageUrl(page.slug), priority: '0.6', changefreq: 'monthly' })),
-    ...[questionDirectoryPage, ...corePages, ...articlePages].map((page) => ({ loc: pageUrl(page.slug), priority: '0.8', changefreq: 'weekly' })),
+    { loc: siteUrl, lastmod: contentUpdate, priority: '1.0', changefreq: 'daily' },
+    ...indexableSpaPages.map((page) => ({ loc: pageUrl(page.slug), lastmod: modifiedOn(page), priority: '0.6', changefreq: 'monthly' })),
+    ...[questionDirectoryPage, ...corePages, ...articlePages].map((page) => ({ loc: pageUrl(page.slug), lastmod: modifiedOn(page), priority: '0.8', changefreq: 'weekly' })),
   ];
   const categorySitemapUrls = [
     ...categories.map(simulatorPageFor),
     ...categories.map(balotarioPageFor),
-  ].map((page) => ({ loc: pageUrl(page.slug), priority: '0.85', changefreq: 'weekly' }));
-  const topicSitemapUrls = topicPages.map((page) => ({ loc: pageUrl(page.slug), priority: '0.8', changefreq: 'weekly' }));
-  const questionSitemapUrls = questionPages.map((page) => ({ loc: pageUrl(page.slug), priority: page.heroImage ? '0.85' : '0.8', changefreq: 'monthly' }));
+  ].map((page) => ({ loc: pageUrl(page.slug), lastmod: modifiedOn(page), priority: '0.85', changefreq: 'weekly' }));
+  const topicSitemapUrls = topicPages.map((page) => ({ loc: pageUrl(page.slug), lastmod: modifiedOn(page), priority: '0.8', changefreq: 'weekly' }));
+  const questionSitemapUrls = questionPages.map((page) => ({ loc: pageUrl(page.slug), lastmod: modifiedOn(page), priority: page.heroImage ? '0.85' : '0.8', changefreq: 'monthly' }));
 
   const urlSet = (items, includeImages = false) => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${includeImages ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : ''}>
 ${items.map((item) => `  <url>
     <loc>${item.loc}</loc>
-    <lastmod>${item.lastmod || contentLastModified}</lastmod>${item.changefreq ? `
+    <lastmod>${item.lastmod}</lastmod>${item.changefreq ? `
     <changefreq>${item.changefreq}</changefreq>` : ''}${item.priority ? `
     <priority>${item.priority}</priority>` : ''}${item.images?.map((image) => `
     <image:image>
@@ -1978,6 +2014,7 @@ ${items.map((item) => `  <url>
       .filter((page) => page.heroImage)
       .map((page) => ({
         loc: pageUrl(page.slug),
+        lastmod: modifiedOn(page),
         images: [{ loc: `${siteUrl}${page.heroImage.url}`, caption: `Imagen de la pregunta: ${page.h1}` }],
       })), true)],
   ];
@@ -1987,7 +2024,7 @@ ${items.map((item) => `  <url>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${sitemapFiles.map(([filename]) => `  <sitemap>
     <loc>${siteUrl}/${filename}</loc>
-    <lastmod>${contentLastModified}</lastmod>
+    <lastmod>${contentUpdate}</lastmod>
   </sitemap>`).join('\n')}
 </sitemapindex>
 `;

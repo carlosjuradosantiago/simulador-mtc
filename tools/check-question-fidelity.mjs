@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { withCurrentTrafficAnswer } from './current-traffic-answer.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [practiceHandler, timedHandler, answerHandler, api, simulator, questionMedia, extractor, importer] = await Promise.all([
@@ -48,5 +49,29 @@ const optionContent = questionMedia.match(/export function OptionContent[\s\S]*$
 assert.doesNotMatch(optionContent, /\.trim\(\)/);
 assert.match(optionContent, /\{text\}/);
 assert.match(optionContent, /whitespace-pre-wrap/);
+
+const official = JSON.parse(await read('tools/seo-question-page-bank.json')).pages.flatMap((page) => page.variants);
+const guides = JSON.parse(await read('tools/seo-category-question-bank.json')).categories.flatMap((category) => category.questions);
+const limits = { avenidas: [60, 50], 'calles y jirones': [40, 30] };
+for (const [road, [historical, current]] of Object.entries(limits)) {
+  const matches = (question) => question.text.includes(`límite máximo de velocidad en ${road} es de`);
+  assert.equal(official.filter(matches).length, 2);
+  for (const source of [...official, ...guides].filter(matches)) {
+    const corrected = withCurrentTrafficAnswer(source);
+    assert.equal(parseInt(source.correctAnswer, 10), historical);
+    assert.equal(corrected.historicalAnswer, source.correctAnswer);
+    assert.equal(parseInt(corrected.correctAnswer, 10), current);
+    const labels = corrected.options.map((option) => option.text ?? option);
+    assert.deepEqual(labels.map((label) => parseInt(label, 10)), [30, 40, current === 50 ? 50 : 60, 80]);
+    assert.equal(labels.filter((text) => text === corrected.correctAnswer).length, 1);
+    if (typeof corrected.options[0] !== 'string') {
+      assert.deepEqual(corrected.options.filter((option) => option.isCorrect).map((option) => option.text), [corrected.correctAnswer]);
+    }
+    assert.equal(withCurrentTrafficAnswer(corrected), corrected);
+  }
+}
+for (const source of official.filter((question) => question.sources.some((s) => s.number === 160))) {
+  assert.equal(withCurrentTrafficAnswer(source), source);
+}
 
 console.log('question fidelity checks passed');
