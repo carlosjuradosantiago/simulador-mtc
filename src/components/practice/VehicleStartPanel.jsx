@@ -70,6 +70,7 @@ export default function VehicleStartPanel({
   startTo,
   landing = false,
   mobileChooser = false,
+  firstName,
   intent,
   guestResult,
   guestPractice = false,
@@ -298,6 +299,9 @@ export default function VehicleStartPanel({
 
   return (
     <section className="mx-auto w-full max-w-[1280px] px-4 pb-10 pt-4 sm:px-6 lg:px-8 lg:pb-14 lg:pt-5">
+      {firstName && !landing && !selectedCategory && (
+        <p className={cn('mb-1 font-bold text-brand [overflow-wrap:anywhere]', mobileChooser ? 'mx-auto max-w-xl' : 'text-center')}>¡Hola, {firstName}!</p>
+      )}
       {mobileChooser ? (
         <div className="mx-auto max-w-xl">
           <h1 className="font-display text-2xl font-black text-ink">Elige tu vehículo</h1>

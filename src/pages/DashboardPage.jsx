@@ -15,6 +15,7 @@ import { fallbackLicenseCategories, getCategoryById } from '../data/vehicleChoic
 import { useMobilePractice } from '../hooks/useMobilePractice.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { api, resolveCategoryId } from '../services/api.js';
+import { getPracticeFirstName, getPracticeGuidance, waitForPracticeProgress } from '../utils/practiceGuidance.js';
 
 export default function DashboardPage() {
   const { user, updateUser } = useAuth();
@@ -26,7 +27,11 @@ export default function DashboardPage() {
   const [categories, setCategories] = useState(fallbackLicenseCategories);
   const selectedCategoryId = user?.categoryConfirmed && !choosingCategory ? resolveCategoryId(user?.category) : null;
   const intent = searchParams.get('practice');
-  const [progress, setProgress] = useState(null);
+  const userId = user?.id;
+  const firstName = getPracticeFirstName(user?.name);
+  const [stats, setStats] = useState(null);
+  const statsReady = stats?.categoryId === selectedCategoryId && stats.userId === userId;
+  const progress = statsReady ? stats.data : null;
   const [membership, setMembership] = useState(null);
   const [membershipLoading, setMembershipLoading] = useState(true);
   const [accessError, setAccessError] = useState(false);
@@ -65,18 +70,15 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedCategoryId) {
-      setProgress(null);
-      return;
-    }
+    setStats(null);
+    if (!selectedCategoryId || !userId) return;
 
     let cancelled = false;
-    setProgress(null);
-    api.getStats(selectedCategoryId)
-      .then((stats) => { if (!cancelled) setProgress(stats); })
-      .catch(() => { if (!cancelled) setProgress({ totalIntentos: 0, freePracticeCount: 0, weakTopics: [] }); });
+    waitForPracticeProgress(api.getStats(selectedCategoryId)).then((data) => {
+      if (!cancelled) setStats({ userId, categoryId: selectedCategoryId, data });
+    });
     return () => { cancelled = true; };
-  }, [selectedCategoryId]);
+  }, [selectedCategoryId, userId]);
 
   const selectCategory = (categoryId) => {
     const nextCategoryId = resolveCategoryId(categoryId);
@@ -98,6 +100,10 @@ export default function DashboardPage() {
       setSearchParams(nextParams, { replace: true });
     }
   };
+
+  if (selectedCategoryId && userId && !statsReady) {
+    return <p role="status" className="px-4 py-8 text-center text-slate-600">Preparando tu panel...</p>;
+  }
 
   const freeFullExamAttemptsRemaining = completedOfficialExams === null || membership?.isActive
     ? 0
@@ -122,7 +128,14 @@ export default function DashboardPage() {
         <PracticePanel
           key={selectedCategoryId}
           category={getCategoryById(categories, selectedCategoryId)}
-          userId={user.id}
+          userId={userId}
+          firstName={firstName}
+          guidance={getPracticeGuidance({
+            progress,
+            intent,
+            canQuick: quickPracticeHasAccess && !membershipLoading && !accessError,
+            canExam: fullExamHasAccess && !membershipLoading && !accessError,
+          })}
           intent={intent}
           progress={progress}
           loading={membershipLoading}
@@ -138,6 +151,7 @@ export default function DashboardPage() {
           checkout={checkout}
         />
       ) : <VehicleStartPanel
+        firstName={choosingCategory ? '' : firstName}
         mobileChooser={mobile}
         intent={intent}
         categories={categories}
