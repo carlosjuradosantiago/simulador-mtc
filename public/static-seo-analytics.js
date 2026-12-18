@@ -13,33 +13,49 @@
     sensitiveParams.forEach((key) => params.delete(key));
     const search = params.toString();
     function entryMetadata(newDocument = false) {
+  function pageType(path) {
+    if (path === '/') return 'home';
+    if (path === '/examen-mtc-preguntas') return 'exam-guide';
+    if (path.startsWith('/preguntas-mtc/') || path.endsWith('-pregunta-mtc') || path === '/senal-r6-prohibido-voltear-izquierda-mtc') return 'question';
+    if (path === '/preguntas-mtc') return 'directory';
+    if (path.startsWith('/simulador-mtc-')) return 'simulator';
+    if (path.startsWith('/balotario-mtc-')) return 'bank';
+    if (path.startsWith('/practica-invitado/')) return 'guest';
+    return 'other';
+  }
+
   const key = 'simuladormtc:entry';
   const now = Date.now();
   const route = location.pathname;
-  let entryType = 'other';
-  if (route === '/') entryType = 'home';
-  else if (route.startsWith('/preguntas-mtc/') || route.endsWith('-pregunta-mtc') || route === '/senal-r6-prohibido-voltear-izquierda-mtc') entryType = 'question';
-  else if (route === '/preguntas-mtc') entryType = 'directory';
-  else if (route.startsWith('/simulador-mtc-')) entryType = 'simulator';
-  else if (route.startsWith('/balotario-mtc-')) entryType = 'bank';
-  else if (route.startsWith('/practica-invitado/')) entryType = 'guest';
-  let entryLayout = window.matchMedia('(width < 48rem)').matches ? 'mobile' : 'desktop';
+  const sources = ['home', 'question', 'exam-guide', 'directory', 'simulator', 'bank'];
+  const metadata = {
+    entryType: pageType(route),
+    entryLayout: window.matchMedia('(width < 48rem)').matches ? 'mobile' : 'desktop',
+  };
+  const practice = metadata.entryType === 'guest' || route.startsWith('/simulacro/');
   try {
-    const saved = JSON.parse(sessionStorage.getItem(key));
     const source = newDocument && document.referrer ? new URL(document.referrer) : null;
     const external = source && source.origin !== location.origin && source.hostname !== 'accounts.google.com';
     const campaign = newDocument && new URLSearchParams(location.search).has('utm_source');
-    if (!external && !campaign && saved && now >= saved.time && now - saved.time < 1800000
-      && ['home', 'question', 'directory', 'simulator', 'bank', 'guest', 'other'].includes(saved.entryType)
-      && ['mobile', 'desktop'].includes(saved.entryLayout)) {
-      entryType = saved.entryType;
-      entryLayout = saved.entryLayout;
+    if (practice && source?.origin === location.origin) {
+      const from = pageType(source.pathname);
+      if (sources.includes(from)) metadata.practiceSource = from;
     }
-    sessionStorage.setItem(key, JSON.stringify({ time: now, entryType, entryLayout }));
+    const saved = JSON.parse(sessionStorage.getItem(key));
+    if (!external && !campaign && saved && now >= saved.time && now - saved.time < 1800000
+      && [...sources, 'guest', 'other'].includes(saved.entryType)
+      && ['mobile', 'desktop'].includes(saved.entryLayout)) {
+      metadata.entryType = saved.entryType;
+      metadata.entryLayout = saved.entryLayout;
+      if (practice && !newDocument && sources.includes(saved.practiceSource)) {
+        metadata.practiceSource = saved.practiceSource;
+      }
+    }
+    sessionStorage.setItem(key, JSON.stringify({ time: now, ...metadata }));
   } catch {
     // La medición es opcional si el navegador bloquea el almacenamiento.
   }
-  return { entryType, entryLayout };
+  return metadata;
 }
     function referrerOrigin(value) {
   if (!value) return null;

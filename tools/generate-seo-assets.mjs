@@ -27,7 +27,8 @@ const brandName = 'Simulador MTC';
 const disclaimer = 'Plataforma educativa independiente. No afiliada al Ministerio de Transportes y Comunicaciones.';
 const officialMtcSource = 'https://www.gob.pe/institucion/mtc/informes-publicaciones/1928110-examen-de-conocimientos-para-postulantes-a-licencias-de-conducir';
 const contentPublished = '2026-06-05';
-const contentUpdate = '2026-12-15';
+const contentUpdate = '2026-12-18';
+const trafficReview = '2026-12-15';
 const homeTitle = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<title>Simulador MTC (20\d{2}):/);
 if (!homeTitle) throw new Error('Revisa la edición del simulador en el título de portada.');
 const edition = homeTitle[1];
@@ -55,9 +56,11 @@ function registrationHref({ category, next } = {}) {
 }
 
 function modifiedOn(page) {
-  if (page.categorySlug || page.topicSlug || page.questionDirectory ||
+  if (page.type === 'Quiz' || page.sampleQuestions || page.questionDirectory || page.topicQuestions ||
+      ['examen-mtc-preguntas', 'cuantas-preguntas-tiene-examen-mtc'].includes(page.slug)) return contentUpdate;
+  if (page.categorySlug ||
       ['/reglas-de-transito-peru', '/senales-de-transito'].includes(page.primaryCta) ||
-      ['preguntas-mtc-semaforo', 'prioridad-de-paso-examen-mtc'].includes(page.slug)) return contentUpdate;
+      ['preguntas-mtc-semaforo', 'prioridad-de-paso-examen-mtc'].includes(page.slug)) return trafficReview;
   return contentLastReviewed;
 }
 
@@ -123,6 +126,13 @@ const officialSources = [
     publisher: 'Ministerio de Transportes y Comunicaciones',
     url: 'https://www.gob.pe/institucion/mtc/noticias/1100676-el-mtc-brinda-un-simulador-gratuito-para-practicar-el-examen-de-reglas-de-transito-para-obtener-el-brevete',
     note: 'Confirma el formato de 40 preguntas y 40 minutos publicado por el MTC.',
+  },
+  {
+    id: 'exam-score',
+    name: 'Examen de reglas de tránsito',
+    publisher: 'Ministerio de Transportes y Comunicaciones',
+    url: 'https://www.gob.pe/institucion/mtc/pages/139-examen-de-reglas-de-transito',
+    note: 'Duración, número de preguntas y puntaje mínimo para aprobar.',
   },
   {
     id: 'traffic-rules',
@@ -264,22 +274,25 @@ const corePages = [
   },
   {
     slug: 'examen-mtc-preguntas',
-    title: 'Preguntas del examen MTC: practica y temas que debes dominar',
-    description: 'Guia para practicar preguntas del examen MTC por tema: senales, normas, seguridad vial, mecanica basica y primeros auxilios.',
-    h1: 'Preguntas del examen MTC por tema',
-    intro: 'El examen de conocimientos evalua si entiendes las normas de transito y puedes tomar decisiones seguras. Practicar por tema ayuda a detectar errores repetidos antes del examen real.',
-    primaryCta: '/',
-    ctaText: 'Empezar simulacro',
+    title: 'Examen de reglas MTC: 40 preguntas y simulacro en Perú',
+    description: 'El examen de reglas MTC tiene 40 preguntas y dura hasta 40 minutos. Apruebas con 35 aciertos. Prueba 5 preguntas gratis sin cuenta o elige tu categoría.',
+    h1: 'Examen de reglas MTC: preguntas y simulacro',
+    intro: 'Para aprobar necesitas al menos 35 respuestas correctas de 40. Puedes fallar hasta cinco si aciertas las demás. Para un auto particular, empieza por A1. Si postulas a otra licencia, busca tu categoría abajo.',
+    primaryCta: '/practica-invitado/25',
+    ctaText: 'Probar 5 preguntas A1 sin cuenta',
+    secondaryCta: '#practicar-licencia',
+    secondaryCtaText: 'Elegir otra categoría',
+    question: {
+      ...categoryQuestionsBySlug.get('a1').find(question => question.number === 37),
+      explanation: 'Si te acercas a la entrada, debes ceder el paso a quien ya circula dentro de la rotonda.',
+    },
     keywords: ['preguntas examen mtc', 'examen de conocimientos mtc', 'preguntas licencia de conducir peru'],
-    sections: [
-      ['Senales de transito', 'Reconoce senales reglamentarias, preventivas e informativas; identifica prioridades, restricciones y advertencias antes de elegir una respuesta.'],
-      ['Normas de circulacion', 'Repasa preferencia de paso, adelantamiento, velocidad, uso de carriles y conducta en intersecciones.'],
-      ['Seguridad y manejo defensivo', 'Entrena respuestas para evitar riesgos, mantener distancia, reaccionar ante peatones y conducir con mayor anticipacion.'],
-    ],
+    sections: [],
     faqs: [
-      ['Cuantas preguntas debo practicar?', 'Conviene practicar todas las categorias que correspondan a tu licencia y repetir los temas donde tengas menor porcentaje.'],
-      ['Que pasa si fallo una pregunta?', 'La plataforma muestra la respuesta correcta y una explicacion breve para que entiendas la razon y no solo memorices.'],
-      ['De donde salen los temas?', 'Se organizan a partir de materias usuales del examen de conocimientos y balotarios publicados por entidades oficiales.'],
+      ['¿El examen de reglas y el de conocimientos son el mismo?', 'Sí. Es la evaluación teórica para obtener el brevete en Perú. El examen de manejo evalúa la conducción práctica y es una prueba distinta.'],
+      ['¿Cuántas preguntas puedo fallar?', 'Hasta cinco de las 40 si aciertas las otras 35. Con seis errores solo podrías alcanzar 34 aciertos.'],
+      ['¿Qué diferencia hay entre balotario y simulacro?', 'El balotario reúne las preguntas de referencia en un PDF. En el simulacro respondes 40 preguntas con tiempo limitado y revisas tus resultados al final.'],
+      ['¿Para qué sirve la práctica sin cuenta?', 'Permite probar cinco preguntas de tu categoría y reconocer qué necesitas repasar. No equivale al examen oficial ni acredita su aprobación.'],
     ],
   },
   {
@@ -349,17 +362,19 @@ const articlePages = [
   {
     type: 'Article',
     slug: 'cuantas-preguntas-tiene-examen-mtc',
-    title: 'Cuantas preguntas tiene el examen MTC y como prepararte',
-    description: 'Conoce como prepararte para el examen MTC de conocimientos, como medir tu avance y que temas reforzar antes de rendir.',
-    h1: 'Cuantas preguntas tiene el examen MTC',
-    intro: 'La cantidad exacta y reglas del examen pueden variar segun disposiciones vigentes, por eso debes confirmar siempre la informacion oficial antes de rendir. Para estudiar, lo importante es practicar por bloques y medir tu porcentaje por tema.',
+    title: '¿Cuántas preguntas tiene el examen MTC? Puntaje y tiempo',
+    description: 'Son 40 preguntas en un máximo de 40 minutos. Necesitas 35 aciertos para aprobar el examen MTC. Calcula tu margen de error y prueba tu ritmo.',
+    h1: '¿Cuántas preguntas tiene el examen MTC?',
+    intro: 'El examen tiene 40 preguntas. Con 35 respuestas correctas apruebas: puedes fallar cinco si aciertas las otras 35. Si solo consigues 34, te falta una respuesta correcta.',
     primaryCta: '/examen-mtc-preguntas',
-    ctaText: 'Ver preguntas por tema',
+    ctaText: 'Practicar por categoría',
+    secondaryCta: '/preguntas-mtc',
+    secondaryCtaText: 'Buscar una pregunta',
     keywords: ['cuantas preguntas tiene el examen mtc', 'examen de conocimientos mtc', 'preguntas mtc'],
     sections: [
-      ['Confirma la regla vigente', 'Antes de tu cita revisa canales oficiales o el centro autorizado donde rendiras el examen, porque los requisitos operativos pueden cambiar.'],
-      ['Entrena con bloques completos', 'Practicar con 40 preguntas te ayuda a simular presion, tiempo y cansancio, aunque tambien debes hacer practicas cortas por tema.'],
-      ['Mide por tema, no solo por nota', 'Un promedio general puede esconder debilidades. Si fallas semaforos, lineas o prioridad de paso, refuerza ese bloque antes de intentar de nuevo.'],
+      ['¿Cuánto tiempo tengo?', 'Dispones de hasta 40 minutos en total. Un minuto por pregunta es una referencia para organizarte, no un límite individual.'],
+      ['¿Cómo mido mi avance?', 'Si ya respondiste 20 preguntas y llevas 17 minutos, te quedan 23 minutos para las otras 20. Intenta reservar unos minutos para revisar tus dudas.'],
+      ['¿Qué repaso primero?', 'Si acertaste 32 y fallaste ocho, necesitas al menos tres aciertos más. Agrupa tus errores por tema y repasa primero el que más se repita.'],
     ],
     faqs: [
       ['Debo practicar preguntas al azar o por tema?', 'Haz ambas cosas: por tema para aprender y al azar para simular el examen.'],
@@ -784,7 +799,7 @@ const generatedQuestionPages = questionPageBank.pages.map((entry) => {
     categorySlug: primaryCategory.slug,
     title: subject.length <= 44 ? `${subject} | Simulador MTC`
       : subject.length <= 47 ? `${subject} | Examen MTC` : subject,
-    description: `${subject}${suffix} Revisa las alternativas y la respuesta de la pregunta ${source.number} del balotario ${source.code}, página ${source.page}.`,
+    description: `${subject}${suffix} Respuesta y alternativas del balotario ${source.code}, pregunta ${source.number}, página ${source.page}. Prueba 5 preguntas sin cuenta.`,
     subject,
     reference,
     h1: entry.h1,
@@ -1015,20 +1030,24 @@ function renderQuestion(page) {
   if (page.questionVariants?.length) return renderQuestionVariants(page);
   if (!page.question) return '';
 
+  const example = page.slug === 'examen-mtc-preguntas';
   const letters = ['A', 'B', 'C', 'D'];
   return `<section class="quiz-section" aria-labelledby="pregunta-oficial">
         <div class="wrap quiz-panel">
-          <p class="quiz-source">Balotario A-I · pregunta ${page.question.number}</p>
+          <p class="quiz-source">${example ? 'Ejemplo del ' : ''}Balotario A-I · pregunta ${page.question.number}</p>
           <h2 id="pregunta-oficial">${escapeRawHtml(page.question.text)}</h2>
           <h3>Opciones de respuesta</h3>
           <ol class="quiz-options">
             ${page.question.options.map((option, index) => `<li><span>${letters[index]}</span>${escapeRawHtml(option)}</li>`).join('')}
           </ol>
+          ${example ? '<details><summary>Ver respuesta y explicación</summary>' : ''}
           <div class="quiz-answer">
             <strong>Respuesta correcta</strong>
             <p>${escapeRawHtml(page.question.correctAnswer)}</p>
             <p>${escapeHtml(page.question.explanation)}</p>
+            ${example ? `<a class="guide-link" href="/mtc-official/balotario_A-I.pdf#page=${page.question.sourcePage}">Comprobar en el PDF · página ${page.question.sourcePage}</a>` : ''}
           </div>
+          ${example ? '</details>' : ''}
         </div>
       </section>`;
 }
@@ -1137,6 +1156,7 @@ function renderStaticAnalyticsScript() {
 function sourcesForPage(page) {
   if (page.type === 'ContactPage') return [];
   const sourceIds = new Set(['balotarios', 'exam-format']);
+  if (['examen-mtc-preguntas', 'cuantas-preguntas-tiene-examen-mtc'].includes(page.slug)) sourceIds.add('exam-score');
   if (/transito|senal|semaforo|prioridad|adelantamiento|manejo|mecanica|auxilios/.test(page.slug)) {
     sourceIds.add('traffic-rules');
   }
@@ -1289,6 +1309,26 @@ function categoryExamples(page, category) {
       </section>`;
 }
 
+function renderExamLicenses() {
+  return `<section aria-labelledby="practicar-licencia">
+        <div class="wrap">
+          <h2 id="practicar-licencia">Practica el examen de reglas de tu categoría</h2>
+          <p class="section-intro">Prueba 5 preguntas sin registro. Para rendir el simulacro de 40, inicia sesión desde la página de tu categoría. Si prefieres estudiar en papel, abre el balotario para descargar el PDF.</p>
+          <div class="exam-licenses">
+            ${categories.map(({ categoryId, common, code, slug, vehicle }) => `<article>
+              <h3>${common} · ${code}</h3>
+              <p>${escapeHtml(vehicle)}</p>
+              <div>
+                <a href="/practica-invitado/${categoryId}" aria-label="Probar 5 preguntas de ${common}">Probar 5</a>
+                <a href="/simulador-mtc-${slug}" aria-label="Simulacro de 40 preguntas de ${common}">Simulacro de 40</a>
+                <a href="/balotario-mtc-${slug}" aria-label="Balotario de ${common}">Balotario</a>
+              </div>
+            </article>`).join('')}
+          </div>
+        </div>
+      </section>`;
+}
+
 function renderQuestionDirectory(page) {
   if (!page.questionDirectory) return '';
   const groups = topicPages.map((topic) => ({
@@ -1329,7 +1369,9 @@ function shouldShowCategories(page) {
 
 function renderHtml(page) {
   const canonical = pageUrl(page.slug);
-  const reviewLabel = page.reviewedRule ? '15 de diciembre de 2026' : contentLastReviewedLabel;
+  const examGuide = page.slug === 'examen-mtc-preguntas';
+  const examFormat = examGuide || page.slug === 'cuantas-preguntas-tiene-examen-mtc';
+  const reviewLabel = examFormat ? '18 de diciembre de 2026' : page.reviewedRule ? '15 de diciembre de 2026' : contentLastReviewedLabel;
   const pageSources = sourcesForPage(page);
   const schemaQuestions = page.question ? [page.question] : page.questionVariants || page.sampleQuestions || page.topicQuestions || [];
   const primaryImageUrl = page.heroImage?.url ? `${siteUrl}${page.heroImage.url}` : `${siteUrl}/og-simulador-mtc.png`;
@@ -1435,7 +1477,7 @@ function renderHtml(page) {
     inLanguage: 'es-PE',
     datePublished: contentPublished,
     dateModified: modifiedOn(page),
-    lastReviewed: page.reviewedRule ? contentUpdate : contentLastReviewed,
+    lastReviewed: examFormat ? contentUpdate : page.reviewedRule ? trafficReview : contentLastReviewed,
     isPartOf: { '@id': websiteId },
     publisher: { '@id': organizationId },
     reviewedBy: { '@id': organizationId },
@@ -1502,8 +1544,10 @@ function renderHtml(page) {
   const category = categories.find((item) => item.slug === page.categorySlug);
   const questionCategory = page.type === 'Quiz' ? category : null;
   const questionNumber = page.question?.number ?? page.questionVariants?.[0].sources[0].number;
-  const secondaryCta = page.secondaryCta || (category ? `/mtc-official/${category.pdf}` : '/examen-mtc-preguntas');
-  const secondaryCtaText = page.secondaryCtaText || (page.categorySlug ? 'Abrir balotario PDF' : 'Ver preguntas y temas');
+  const linksToGuide = page.primaryCta === '/examen-mtc-preguntas';
+  const secondaryCta = page.secondaryCta || (category ? `/mtc-official/${category.pdf}` : linksToGuide ? '/preguntas-mtc' : '/examen-mtc-preguntas');
+  const secondaryCtaText = page.secondaryCtaText || (category ? 'Abrir balotario PDF' : linksToGuide ? 'Buscar una pregunta' : 'Ver preguntas y temas');
+  const primaryAction = `<a class="btn primary" href="${escapeRawHtml(page.primaryCta)}">${escapeHtml(page.ctaText)}</a>`;
 
   return `<!doctype html>
 <html lang="es-PE">
@@ -1634,7 +1678,28 @@ function renderHtml(page) {
       summary { cursor:pointer; font-weight:900; }
       .footer { border-top:1px solid var(--line); background:var(--deep); color:#d7e5ff; padding:28px 0; }
       .footer p { margin:0; line-height:1.6; }
-      .mobile-guest, .mobile-source { display:none; }
+      .guide-link { display:inline-flex; align-items:center; min-height:44px; color:var(--brand); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+      ${questionCategory ? `.mobile-source { display:none; }
+      .question-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:12px; }
+      @media (min-width:768px) {
+        .question-page .hero { padding:0; }
+        .question-page .hero-grid { padding:24px 0; grid-template-columns:minmax(0,1fr) minmax(280px,35%); }
+        .question-page h1 { margin-top:12px; font-size:clamp(30px,3vw,40px); line-height:1.12; overflow-wrap:anywhere; }
+        .question-page .long-question h1 { font-size:30px; }
+        .question-page .lead { margin-top:12px; line-height:1.5; }
+        .question-page .notice { margin-top:12px; padding:10px 12px; font-size:14px; line-height:1.45; }
+        .question-page .hero-card img.question-hero { max-height:220px; }
+      }` : ''}${examGuide ? `
+      .quiz-panel details { margin-top:14px; padding:8px 14px; }
+      .quiz-panel summary { min-height:44px; align-content:center; }
+      .exam-licenses { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:12px; }
+      .exam-licenses article { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; padding:14px; }
+      .exam-licenses h3 { margin:0; }
+      .exam-licenses p { margin:4px 0 12px; color:#40536f; line-height:1.45; }
+      .exam-licenses div { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin-top:auto; }
+      .exam-licenses a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:700; color:var(--brand); }
+      .exam-licenses a:first-child { background:var(--brand); color:#fff; padding:0 10px; border-radius:8px; }
+      .exam-licenses a:hover { text-decoration:underline; }` : ''}
       @media (max-width: 767.98px) {
         body { overflow-wrap:anywhere; }
         header { position:static; }
@@ -1662,7 +1727,7 @@ function renderHtml(page) {
         .question-text { font-size:18px; line-height:1.4; }
         .quiz-options li { gap:8px; padding:10px; }
         .question-directory ul { columns:1; }
-        .question-page .hero .actions, .question-page .hero .notice, .question-page .hero-card div, .question-page .hero-card.no-image { display:none; }
+        ${questionCategory ? `.question-page .hero .notice, .question-page .hero-card div, .question-page .hero-card.no-image { display:none; }
         .question-page .hero-grid { gap:10px; padding:12px 0; }
         .question-page .lead { display:none; }
         .question-page .mobile-source { display:block; margin:6px 0 0; font-size:14px; font-weight:700; color:#40536f; }
@@ -1670,7 +1735,9 @@ function renderHtml(page) {
         .question-page .answer-panel h2 { font-size:18px; }
         .question-page .answer-panel .answer-label { margin:0; font-size:13px; }
         .question-page .answer-panel h2 + p { color:var(--deep); font-weight:600; }
-        .question-page .mobile-guest { display:grid; gap:8px; margin-top:12px; }
+        .question-actions { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; }
+        .question-actions .btn { grid-column:1/-1; }
+        .question-actions .guide-link { justify-content:center; font-size:14px; text-align:center; }` : ''}
       }
     </style>
   </head>
@@ -1692,16 +1759,16 @@ function renderHtml(page) {
     </header>
     <main${questionCategory ? ' class="question-page"' : ''}>
       <section class="hero">
-        <div class="wrap hero-grid">
+        <div class="wrap hero-grid${questionCategory && page.h1.length > 140 ? ' long-question' : ''}">
           <div>
             <span class="eyebrow">Preparación para licencia de conducir en Perú</span>
             <h1>${escapeRawHtml(page.questionVariants ? page.h1 : normalizeSpanish(page.h1))}</h1>
             <p class="lead">${escapeHtml(page.reference || page.description)}</p>${questionCategory ? `
             <p class="mobile-source">${page.reference || `Balotario ${questionCategory.code} · Pregunta ${questionNumber}`}</p>` : ''}
-            <div class="actions">
-              <a class="btn primary" href="${escapeRawHtml(page.primaryCta)}">${escapeHtml(page.ctaText)}</a>
+            ${questionCategory ? '' : `<div class="actions">
+              ${primaryAction}
               <a class="btn secondary" href="${escapeRawHtml(secondaryCta)}">${escapeHtml(secondaryCtaText)}</a>
-            </div>
+            </div>`}
             <p class="notice">${escapeHtml(disclaimer)}</p>
           </div>
           <aside class="hero-card${questionCategory && !page.heroImage ? ' no-image' : ''}" aria-label="Vista previa de Simulador MTC">
@@ -1718,15 +1785,19 @@ function renderHtml(page) {
           ${page.singleAnswer ? '' : '<p class="answer-label">Respuesta breve</p>'}
           <h2 id="respuesta-breve">${page.singleAnswer ? (page.questionVariants.some((item) => item.historicalAnswer) ? 'Respuesta vigente' : 'Respuesta correcta') : 'Lo esencial'}</h2>
           <p>${page.singleAnswer ? escapeRawHtml(page.intro) : escapeHtml(page.intro)}</p>${questionCategory ? `
-          <div class="mobile-guest">
-            <a class="btn primary" href="/practica-invitado/${questionCategory.categoryId}">Probar 5 preguntas sin cuenta</a>
-            <a class="btn secondary" href="${escapeRawHtml(secondaryCta)}">${escapeHtml(secondaryCtaText)}</a>
+          <div class="question-actions">
+            ${primaryAction}
+            <a class="guide-link" href="${escapeRawHtml(secondaryCta)}">PDF ${questionCategory.code}</a>
+            <a class="guide-link" href="/examen-mtc-preguntas#practicar-licencia">Otra categoría</a>
           </div>` : ''}
+          ${examFormat ? '<a class="guide-link" href="https://www.gob.pe/institucion/mtc/pages/139-examen-de-reglas-de-transito">Ver requisitos del examen en gob.pe</a>' : ''}
+          ${page.sampleQuestions || page.questionDirectory || page.topicQuestions ? '<a class="guide-link" href="/examen-mtc-preguntas">Examen de reglas MTC: formato, puntaje y práctica</a>' : ''}
           ${page.reviewedRule ? `<p class="reviewed">${page.id === 'd8a40daa24' ? 'El enunciado conserva el supuesto histórico de 60 km/h. Hoy el límite general en avenidas urbanas es de 50 km/h. ' : ''}Norma contrastada el ${reviewLabel}: <a href="${streetSpeedSource}">límites de velocidad del MTC</a>.</p>`
     : `<p class="reviewed">Revisión editorial: ${reviewLabel}. Consulta las fuentes enlazadas.</p>`}
         </div>
       </section>
       ${renderQuestion(page)}
+      ${examGuide ? renderExamLicenses() : ''}
       ${page.sections.length ? `<section>
         <div class="wrap">
           <div class="grid three">
@@ -1821,14 +1892,15 @@ function simulatorPageFor(category) {
     categorySlug: category.slug,
     title: category.slug === 'b2c'
       ? `Simulador MTC B2C ${edition}: 40 preguntas y balotario B-IIC`
+      : category.slug === 'a1' ? 'Simulador MTC A1: examen de reglas de 40 preguntas'
       : `Simulador MTC ${category.common} (${category.code}): 40 preguntas con respuestas`,
-    description: `Practica para ${category.common}: ${category.vehicle}. Prueba 5 preguntas sin cuenta o revisa las 40 con sus respuestas.`,
+    description: `Simulacro MTC ${category.common} para ${category.vehicle}. Prueba 5 preguntas sin cuenta o revisa las 40 con sus respuestas.`,
     h1: `Simulador MTC ${category.common} para ${category.exam}`,
     intro: `${category.advice} Para medir tu avance, el simulacro de ${category.code} dura 40 minutos. La meta es acertar 35 de 40.`,
     primaryCta: `/practica-invitado/${category.categoryId}`,
     ctaText: 'Probar 5 preguntas sin cuenta',
     secondaryCta: registrationHref({ category: category.categoryId, next: examDestination }),
-    secondaryCtaText: 'Rendir simulacro de 40',
+    secondaryCtaText: 'Simulacro de 40 con cuenta',
     sampleSourceCode: category.code,
     sampleQuestions: categoryQuestionsBySlug.get(category.slug),
     keywords: [`simulador mtc ${category.common}`, `simulador mtc ${category.code}`, `examen mtc ${category.common}`, `licencia ${category.common}`],
@@ -1921,8 +1993,8 @@ function topicPageFor(topic) {
     description: seo.description || topic.description,
     h1: seo.h1 || `${count} preguntas de ${topic.name} para el examen MTC`,
     intro: seo.intro || topic.intro,
-    primaryCta: registrationHref(),
-    ctaText: 'Practicar en el simulador',
+    primaryCta: '/examen-mtc-preguntas#practicar-licencia',
+    ctaText: 'Probar 5 por categoría',
     secondaryCta: officialMtcSource,
     secondaryCtaText: 'Ver fuente oficial',
     keywords: topic.keywords,

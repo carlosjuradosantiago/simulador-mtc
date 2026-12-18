@@ -166,18 +166,18 @@ export default function LandingPage() {
             <div>
               <p className="text-sm font-black uppercase text-brand">Formato del examen de conocimientos</p>
               <h2 id="home-exam-guide-title" className="mt-2 max-w-3xl font-display text-3xl font-black text-ink sm:text-4xl">
-                Simulador MTC por categoría para practicar antes del examen
+                ¿Cómo es el simulacro MTC para tu licencia?
               </h2>
               <p className="mt-4 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg">
-                El MTC informa que la evaluación contiene 40 preguntas, dura hasta 40 minutos y requiere al menos 35 respuestas correctas. Aquí puedes estudiar la categoría exacta de tu licencia y comprobar tu preparación con ese mismo formato.
+                El simulacro sigue el{' '}
+                <a href="https://www.gob.pe/institucion/mtc/pages/139-examen-de-reglas-de-transito" target="_blank" rel="noopener noreferrer" className="font-bold text-brand underline underline-offset-4">formato del examen de reglas del MTC</a>:
+                {' '}40 preguntas en un máximo de 40 minutos. Necesitas 35 aciertos para aprobar. Si fallas más de 5, repasa esos temas antes de volver a intentarlo.
               </p>
               <a
-                href="https://www.gob.pe/institucion/mtc/noticias/1100676-el-mtc-brinda-un-simulador-gratuito-para-practicar-el-examen-de-reglas-de-transito-para-obtener-el-brevete"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/examen-mtc-preguntas"
                 className="mt-4 inline-flex min-h-11 items-center font-bold text-brand underline underline-offset-4 hover:text-blue-700"
               >
-                Ver el formato informado por el MTC
+                Ver preguntas del examen de reglas por tema
               </a>
             </div>
 

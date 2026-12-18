@@ -53,8 +53,9 @@ export default function PublicFooter() {
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
             {licenseGuides.map(([label, href]) => <a key={href} className="font-semibold text-brand hover:underline" href={href}>{label}</a>)}
           </div>
-          <h2 className="mt-6 font-display text-lg font-black text-ink">Fuentes</h2>
+          <h2 className="mt-6 font-display text-lg font-black text-ink">Examen y fuentes</h2>
           <div className="mt-3 grid gap-2">
+            <a className="w-fit font-semibold text-brand hover:underline" href="/examen-mtc-preguntas">Guía del examen de reglas MTC</a>
             <a className="w-fit font-semibold text-brand hover:underline" href="/preguntas-mtc">Preguntas con respuestas</a>
             <a className="w-fit font-semibold text-brand hover:underline" href="/fuentes-mtc">Fuentes oficiales</a>
             <a className="w-fit font-semibold text-brand hover:underline" href="/metodologia-simulador-mtc">Cómo funciona el entrenamiento</a>

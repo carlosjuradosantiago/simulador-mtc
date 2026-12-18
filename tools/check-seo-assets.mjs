@@ -333,14 +333,33 @@ async function main() {
     }
 
     const generatedQuestion = generatedQuestionByFile.get(file);
+    if (file === 'examen-mtc-preguntas.html') {
+      assert.match(title, /^Examen de reglas MTC/);
+      assert.match(description, /40 preguntas.*40 minutos.*35/);
+      assert(html.includes('href="https://www.gob.pe/institucion/mtc/pages/139-examen-de-reglas-de-transito"'));
+      assert(html.includes('href="/practica-invitado/25">Probar 5 preguntas A1 sin cuenta</a>'));
+      assert(html.includes('href="#practicar-licencia"'));
+      const choices = firstMatch(html, /<section aria-labelledby="practicar-licencia">([\s\S]*?)<\/section>/, 'práctica por licencia', file);
+      for (const { slug, categoryId } of categoryBank.categories) {
+        assert(choices.includes(`href="/practica-invitado/${categoryId}"`), 'Falta prueba sin cuenta para ' + slug);
+        assert(choices.includes(`href="/simulador-mtc-${slug}"`), 'Falta simulacro para ' + slug);
+        assert(choices.includes(`href="/balotario-mtc-${slug}"`), 'Falta balotario para ' + slug);
+      }
+      const sample = categoryByFile.get('simulador-mtc-a1.html').questions.find(q => q.number === 37);
+      const example = firstMatch(html, /<section class="quiz-section"[^>]*>([\s\S]*?)<\/section>/, 'ejemplo A1', file);
+      const solution = firstMatch(example, /<details>\s*<summary>Ver respuesta y explicación<\/summary>([\s\S]*?)<\/details>/, 'solución desplegable', file);
+      for (const text of [sample.text, ...sample.options]) assert(example.includes(escapeRawHtml(text)), 'Ejemplo A1 distinto del banco');
+      assert(solution.includes(escapeRawHtml(sample.correctAnswer)));
+      checkPublishedAnswer(html, graph.find(node => node['@type'] === 'Quiz')?.hasPart[0], sample, file);
+    }
     if (generatedQuestion || questionPages.has(file)) {
       const slug = generatedQuestion ? generatedQuestion.categorySlugs[0] : 'a1';
       const { categoryId, code } = categoryByFile.get(`simulador-mtc-${slug}.html`);
-      const mobile = firstMatch(html, /<div class="mobile-guest">([\s\S]*?)<\/div>/, 'acciones móviles', file);
-      assert(mobile.includes(`href="/practica-invitado/${categoryId}">Probar 5 preguntas sin cuenta</a>`), `${file}: la prueba móvil no conserva la categoría`);
-      assert(mobile.includes(`href="/mtc-official/balotario_${code}.pdf"`), `${file}: falta el PDF móvil de la categoría`);
-      const desktop = firstMatch(html, /<div class="actions">([\s\S]*?)<\/div>/, 'acciones de escritorio', file);
-      assert(desktop.includes(`href="/practica-invitado/${categoryId}">Probar 5 preguntas sin cuenta</a>`), `${file}: se perdió la práctica de escritorio`);
+      const answer = firstMatch(html, /id="respuesta-breve">[\s\S]*?<\/p>([\s\S]*?)<\/section>/, 'acciones tras la respuesta', file);
+      assert(answer.includes(`href="/practica-invitado/${categoryId}">Probar 5 preguntas sin cuenta</a>`), `${file}: la prueba no conserva la categoría`);
+      assert(answer.includes(`href="/mtc-official/balotario_${code}.pdf"`), `${file}: falta el PDF de la categoría`);
+      assert(answer.includes('href="/examen-mtc-preguntas#practicar-licencia"'), `${file}: falta elegir otra categoría`);
+      assert.equal((html.match(/href="\/practica-invitado\//g) || []).length, 1, file + ': CTA de práctica duplicada');
     }
     if (generatedQuestion) {
       assert(types.has('Quiz'), `${file}: falta schema Quiz`);
@@ -427,9 +446,12 @@ async function main() {
 
     const webpage = graph.find((item) => item['@type'] === (isContactPage ? 'ContactPage' : 'WebPage'));
     assert.equal(webpage.dateModified, dates.get(canonical), `${file}: fecha discordante entre schema y sitemap`);
-    if (generatedQuestion || category || topic) assert.equal(webpage.dateModified, '2026-12-15', file + ': falta indicar el cambio de contenido');
+    const examFormat = file === 'examen-mtc-preguntas.html' || file === 'cuantas-preguntas-tiene-examen-mtc.html';
+    if (generatedQuestion || questionPages.has(file) || category || topic || examFormat || file === 'preguntas-mtc.html') {
+      assert.equal(webpage.dateModified, '2026-12-18', file + ': falta indicar el cambio de contenido');
+    }
     const ruleChecked = ['ea6e1414df', '8330cb2ad1', '7b6a3b8bef', '8c91a48126', 'd8a40daa24'].includes(generatedQuestion?.id);
-    assert.equal(webpage.lastReviewed, ruleChecked ? '2026-12-15' : '2026-08-29', `${file}: fecha de revisión editorial inesperada`);
+    assert.equal(webpage.lastReviewed, examFormat ? '2026-12-18' : ruleChecked ? '2026-12-15' : '2026-08-29', `${file}: fecha de revisión editorial inesperada`);
     if (ruleChecked) assert(html.includes('Norma contrastada el 15 de diciembre de 2026'), file + ': fecha de verificación normativa ausente');
     assert(webpage.mainEntity?.['@id'], `${file}: WebPage no enlaza su recurso principal`);
 
@@ -475,6 +497,10 @@ async function main() {
   const initialAppShell = home.slice(home.indexOf('<div id="root">'), home.indexOf('<noscript>'));
   assert(initialAppShell.includes('data-static-app-shell'), 'index.html: el HTML inicial no debe entregar un #root vacío');
   assert(initialAppShell.includes('<h1'), 'index.html: el HTML inicial debe incluir el H1 de la portada');
+  const landing = await readFile(path.resolve('src/pages/LandingPage.jsx'), 'utf8');
+  for (const markup of [initialAppShell, landing]) {
+    assert(markup.includes('href="/examen-mtc-preguntas"'), 'La portada debe enlazar la guía antes y después de iniciar React');
+  }
   assert(initialAppShell.includes('Simulador MTC: practica el examen de reglas por categoría'), 'index.html: el H1 debe responder a la búsqueda principal');
   for (const category of categoryBank.categories) {
     assert(

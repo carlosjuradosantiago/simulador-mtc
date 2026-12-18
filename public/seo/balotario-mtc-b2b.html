@@ -127,7 +127,8 @@
       summary { cursor:pointer; font-weight:900; }
       .footer { border-top:1px solid var(--line); background:var(--deep); color:#d7e5ff; padding:28px 0; }
       .footer p { margin:0; line-height:1.6; }
-      .mobile-guest, .mobile-source { display:none; }
+      .guide-link { display:inline-flex; align-items:center; min-height:44px; color:var(--brand); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+
       @media (max-width: 767.98px) {
         body { overflow-wrap:anywhere; }
         header { position:static; }
@@ -155,15 +156,7 @@
         .question-text { font-size:18px; line-height:1.4; }
         .quiz-options li { gap:8px; padding:10px; }
         .question-directory ul { columns:1; }
-        .question-page .hero .actions, .question-page .hero .notice, .question-page .hero-card div, .question-page .hero-card.no-image { display:none; }
-        .question-page .hero-grid { gap:10px; padding:12px 0; }
-        .question-page .lead { display:none; }
-        .question-page .mobile-source { display:block; margin:6px 0 0; font-size:14px; font-weight:700; color:#40536f; }
-        .question-page .hero-card img.question-hero { height:auto; max-height:160px; padding:6px; }
-        .question-page .answer-panel h2 { font-size:18px; }
-        .question-page .answer-panel .answer-label { margin:0; font-size:13px; }
-        .question-page .answer-panel h2 + p { color:var(--deep); font-weight:600; }
-        .question-page .mobile-guest { display:grid; gap:8px; margin-top:12px; }
+
       }
     </style>
   </head>
@@ -210,9 +203,12 @@
           <p class="answer-label">Respuesta breve</p>
           <h2 id="respuesta-breve">Lo esencial</h2>
           <p>Este es el acceso al balotario de B-IIB, la categoría que corresponde a motocicletas y motocicletas con sidecar. Descarga el PDF completo y úsalo junto con la práctica filtrada para esa misma licencia.</p>
+
+
           <p class="reviewed">Revisión editorial: 29 de agosto de 2026. Consulta las fuentes enlazadas.</p>
         </div>
       </section>
+
 
       <section>
         <div class="wrap">
@@ -348,8 +344,8 @@
               <span>Respuestas a dudas frecuentes sobre el examen MTC de conocimientos, práctica, balotarios y preparación por categoría.</span>
             </a>
             <a href="/examen-mtc-preguntas">
-              <strong>Preguntas del examen MTC por tema</strong>
-              <span>Guía para practicar preguntas del examen MTC por tema: señales, normas, seguridad vial, mecánica básica y primeros auxilios.</span>
+              <strong>Examen de reglas MTC: preguntas y simulacro</strong>
+              <span>El examen de reglas MTC tiene 40 preguntas y dura hasta 40 minutos. Apruebas con 35 aciertos. Prueba 5 preguntas gratis sin cuenta o elige tu categoría.</span>
             </a>
             <a href="/fuentes-mtc">
               <strong>Fuentes oficiales MTC para estudiar el examen de conocimientos</strong>

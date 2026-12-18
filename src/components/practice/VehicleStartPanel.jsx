@@ -313,31 +313,30 @@ export default function VehicleStartPanel({
           </p>
         </div>
       ) : <div className="mx-auto max-w-5xl text-center">
-        {landing ? (
-          <div className={cn('text-sm font-bold text-brand md:hidden', selectedCategory && 'flex items-center justify-between gap-2')}>
-            {selectedCategory ? (
-              <>
-                {selectedVehicle.title}
-                <button type="button" onClick={() => onCategoryChange(null)} className="min-h-11 px-1 underline underline-offset-4">Cambiar categoría</button>
-              </>
-            ) : 'Simulador MTC · Examen de reglas'}
+        {landing && selectedCategory ? (
+          <div className="flex items-center justify-between gap-2 text-sm font-bold text-brand md:hidden">
+            {selectedVehicle.title}
+            <button type="button" onClick={() => onCategoryChange(null)} className="min-h-11 px-1 underline underline-offset-4">Cambiar categoría</button>
           </div>
         ) : null}
-        <h1 className={cn('font-display text-3xl font-black text-ink sm:text-4xl lg:text-5xl', landing && 'max-md:mt-1 max-md:text-2xl')}>
+        <h1 className={cn('font-display text-3xl font-black text-ink sm:text-4xl lg:text-5xl', landing && 'max-md:text-2xl', landing && selectedCategory && 'max-md:mt-1')}>
           <span className={landing ? 'max-md:hidden' : undefined}>
             {focusSelected && selectedCategory ? `Prepárate para aprobar ${selectedCategory.title} a la primera` : 'Simulador MTC: practica el examen de reglas por categoría'}
           </span>
+          {landing && !selectedCategory ? <span className="mb-1 block font-sans text-sm font-bold text-brand md:hidden">Simulador MTC · Examen de reglas</span> : null}
           {landing ? <span className="md:hidden">{selectedCategory ? `${selectedCategory.title} · ${selectedCategory.shortLabel}` : 'Elige tu vehículo'}</span> : null}
         </h1>
         {landing && guestPractice && !selectedCategory ? (
           <p className="mt-1 text-base text-slate-700 md:hidden">
-            {guestResult ? 'Ya usaste tu ronda sin cuenta.' : 'Practica gratis sin registrarte'}
+            {guestResult ? 'Ya usaste tu ronda sin cuenta.' : 'Prueba 5 preguntas gratis sin cuenta'}
           </p>
         ) : null}
         <p className={cn('mx-auto mt-2 max-w-2xl text-base leading-6 text-slate-600 sm:text-lg sm:leading-7', landing && 'max-md:hidden')}>
           {focusSelected && selectedCategory
             ? `Entrenamiento optimizado para reforzar tus errores y avanzar en ${selectedCategory.vehicle}.`
-            : 'Elige tu licencia y entrena con preguntas completas, respuestas explicadas y simulacros de 40 preguntas en 40 minutos.'}
+            : landing && guestPractice && !guestResult && !selectedCategory
+              ? 'Prueba 5 preguntas gratis sin cuenta. En el examen tienes 40 minutos para responder 40 preguntas. Apruebas con 35 aciertos.'
+              : 'Elige tu licencia y entrena con preguntas completas, respuestas explicadas y simulacros de 40 preguntas en 40 minutos.'}
         </p>
         {!selectedCategory ? <div className={cn('mx-auto mt-4 flex max-w-3xl items-start gap-3 border-y border-blue-200 bg-blue-50 px-4 py-3 text-left sm:items-center sm:px-5', landing && 'max-md:hidden')}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-white">
